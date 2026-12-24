@@ -610,7 +610,7 @@ impl Ui<'_> {
         self.fb.fill_rect(r.x as i32, body.y as i32 - 1, r.w as i32, self.k.round().max(1.0) as i32, th.separator.fade(k));
         let scroll = st.scroll_px(rh);
         let sel = st.selected;
-        let hover_row = (self.hovered(body)).then(|| ((self.input.mouse.y - body.y + scroll) / rh) as usize);
+        let hover_row = (self.hovered(body)).then_some(((self.input.mouse.y - body.y + scroll) / rh) as usize);
         let font = &crate::fonts::UI;
         let px = self.px(self.text_px);
         let first = (scroll / rh) as usize;

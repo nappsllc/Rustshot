@@ -526,7 +526,7 @@ impl Pacer {
             windows::Win32::Graphics::Dwm::DwmGetCompositionTimingInfo(HWND::default(), &mut ti).ok().and_then(|_| {
                 let (vb, period) = (ti.qpcVBlank, ti.qpcRefreshPeriod);
                 let f = qpc_freq();
-                (period > 0 && f > 0.0).then(|| (vb as f64 * 1000.0 / f, period as f64 * 1000.0 / f))
+                (period > 0 && f > 0.0).then_some((vb as f64 * 1000.0 / f, period as f64 * 1000.0 / f))
             })
         };
         let (vb, period) = t.unwrap_or((0.0, PACE_FALLBACK_MS));

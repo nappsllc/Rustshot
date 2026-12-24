@@ -445,8 +445,7 @@ pub fn trim<R: Read, W: Write + Seek + Send>(src: &mut R, dst: &mut W, start: Du
     let b = &idx.bytes;
     dst.write_all(&b[..idx.head_end])?;
     dst.write_all(&whole_frame(player.frame(first), w, h, first_d)?)?;
-    for i in first + 1..=last {
-        let f = &idx.frames[i];
+    for (i, f) in idx.frames.iter().enumerate().take(last + 1).skip(first + 1) {
         let mut bytes = b[f.start..f.end].to_vec();
         if i == last
             && let Some(g) = f.gce
