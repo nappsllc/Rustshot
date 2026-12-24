@@ -22,7 +22,8 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-/// The system cursor for `c`; `None`: no pointer (`Cursor::Hidden`).
+/// The system cursor for `c`; `None`: an invisible one (`Cursor::Hidden`,
+/// [`blank_cursor`]).
 fn cursor_id(c: Cursor) -> Option<PCWSTR> {
     Some(match c {
         Cursor::Arrow => IDC_ARROW,
@@ -37,13 +38,30 @@ fn cursor_id(c: Cursor) -> Option<PCWSTR> {
     })
 }
 
-/// Show cursor `c` (the pointer is over our window or we capture it):
-/// `SetCursor(NULL)` hides it until a window sets one again.
+/// A cursor with no visible pixel (made once, kept for the process): the
+/// pointer hidden without `SetCursor(NULL)`. With no cursor at all
+/// `GetCursorInfo` reports the pointer as not showing, and Mouse Without
+/// Borders (PowerToys, "Draw mouse cursor", on by default) then puts an
+/// arrow of its own by the pointer while another PC's mouse drives it.
+/// `None` only when Windows cannot make one.
+fn blank_cursor() -> Option<HCURSOR> {
+    static BLANK: std::sync::OnceLock<isize> = std::sync::OnceLock::new();
+    let h = *BLANK.get_or_init(|| {
+        // 32 x 32, 1 bpp: AND 1 with XOR 0 leaves the screen as it is.
+        let (and, xor) = ([0xffu8; 128], [0u8; 128]);
+        // SAFETY: both masks hold the 32 rows of 4 bytes asked for.
+        unsafe { CreateCursor(None, 0, 0, 32, 32, and.as_ptr().cast(), xor.as_ptr().cast()) }.map_or(0, |c| c.0 as isize)
+    });
+    (h != 0).then_some(HCURSOR(h as *mut _))
+}
+
+/// Show cursor `c` (the pointer is over our window or we capture it);
+/// `Cursor::Hidden` is an invisible one until a window sets another.
 unsafe fn apply_cursor(c: Cursor) {
     unsafe {
         match cursor_id(c) {
             None => {
-                let _ = SetCursor(None);
+                let _ = SetCursor(blank_cursor());
             }
             Some(id) => {
                 if let Ok(h) = LoadCursorW(None, id) {
@@ -59,7 +77,8 @@ unsafe fn apply_cursor(c: Cursor) {
 /// under the pointer for its cursor until the pointer moves).
 fn show_pointer() {
     unsafe {
-        if GetCursor().is_invalid() {
+        let c = GetCursor();
+        if c.is_invalid() || Some(c) == blank_cursor() {
             apply_cursor(Cursor::Arrow);
         }
     }
@@ -507,7 +526,7 @@ impl Pacer {
             windows::Win32::Graphics::Dwm::DwmGetCompositionTimingInfo(HWND::default(), &mut ti).ok().and_then(|_| {
                 let (vb, period) = (ti.qpcVBlank, ti.qpcRefreshPeriod);
                 let f = qpc_freq();
-                (period > 0 && f > 0.0).then(|| (vb as f64 * 1000.0 / f, period as f64 * 1000.0 / f))
+                (period > 0 && f > 0.0).then_some((vb as f64 * 1000.0 / f, period as f64 * 1000.0 / f))
             })
         };
         let (vb, period) = t.unwrap_or((0.0, PACE_FALLBACK_MS));
@@ -1439,6 +1458,37 @@ unsafe fn window_loop(spec: &WindowSpec, drv: &mut dyn Driver) -> anyhow::Result
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Hidden is a real cursor that draws nothing, never "no cursor"
+    /// (Mouse Without Borders would draw its own arrow); then the arrow
+    /// comes back.
+    #[test]
+    fn hidden_pointer_is_a_cursor_that_draws_nothing() {
+        unsafe {
+            apply_cursor(Cursor::Hidden);
+            let blank = GetCursor();
+            assert!(!blank.is_invalid(), "a cursor is set");
+            assert_eq!(Some(blank), blank_cursor());
+            use windows::Win32::Foundation::COLORREF;
+            use windows::Win32::Graphics::Gdi::{CreateBitmap, GetPixel, SetPixel};
+            // Drawn over a pattern, it changes no pixel.
+            let dc = CreateCompatibleDC(None);
+            let bmp = CreateBitmap(32, 32, 1, 32, None);
+            let old = SelectObject(dc, bmp.into());
+            let color = |x: i32, y: i32| COLORREF((x * 8) as u32 | ((y * 8) as u32) << 8 | 0x80_0000);
+            for (x, y) in (0..32).flat_map(|y| (0..32).map(move |x| (x, y))) {
+                SetPixel(dc, x, y, color(x, y));
+            }
+            DrawIconEx(dc, 0, 0, HICON(blank.0), 0, 0, 0, None, DI_NORMAL).expect("drawn");
+            let same = (0..32).all(|y| (0..32).all(|x| GetPixel(dc, x, y) == color(x, y)));
+            SelectObject(dc, old);
+            let _ = DeleteObject(bmp.into());
+            let _ = DeleteDC(dc);
+            assert!(same, "nothing drawn");
+            show_pointer();
+            assert_eq!(GetCursor(), LoadCursorW(None, IDC_ARROW).unwrap());
+        }
+    }
 
     /// A selection drag with the magnifier, through a real GDI region (the
     /// banding `InvalidateRgn` makes): the paint gets at most 32 rects that

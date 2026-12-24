@@ -314,7 +314,7 @@ mod dev {
         p.numerator = 1;
         p.denominator = fps;
         xioctl(fd, VIDIOC_S_PARM, &mut p).ok()?;
-        (p.numerator > 0).then(|| p.denominator as f32 / p.numerator as f32)
+        (p.numerator > 0).then_some(p.denominator as f32 / p.numerator as f32)
     }
 
     struct Map {
