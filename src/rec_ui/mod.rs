@@ -1437,14 +1437,14 @@ impl Run {
     /// The recording's parts are open (the screen chosen).
     fn ready(&self) -> bool {
         #[cfg(test)]
-        if self.fake_ready {
-            return true;
-        }
+        let fake = self.fake_ready;
+        #[cfg(not(test))]
+        let fake = false;
         #[cfg(target_os = "linux")]
-        if let Some(ui) = &self.ui {
+        if !fake && let Some(ui) = &self.ui {
             return ui.ready();
         }
-        false
+        fake
     }
 
     /// A hint about where the desktop put the recording's windows (Wayland:
