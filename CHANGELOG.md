@@ -4,6 +4,13 @@ Release notes for each version are on the GitHub release page
 (https://github.com/nappsllc/rustshot/releases). Lines here are for the
 next release.
 
+## 0.6.8
+
+- Windows: with Mouse Without Borders (PowerToys) moving the pointer from
+  another PC, a second, large arrow could follow the pointer in the
+  capture overlay. Rustshot now hides the pointer under the magnifier's
+  crosshair in a way that does not make that app draw its own.
+
 ## 0.6.7
 
 - Updates: users on 0.6.1 or earlier still need to download this

@@ -369,8 +369,8 @@ pub enum Cursor {
     SizeNESW,
     Move,
     /// No pointer over the window (the overlay's crosshair stands in for
-    /// it): Windows `SetCursor(NULL)` on the client area, X11 a blank
-    /// cursor on our window, macOS `[NSCursor hide]` balanced by `unhide`.
+    /// it): Windows and X11 a blank cursor on our window (Windows: its
+    /// client area), macOS `[NSCursor hide]` balanced by `unhide`.
     Hidden,
 }
 
