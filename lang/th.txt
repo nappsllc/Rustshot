@@ -87,6 +87,7 @@ settings.key.used_by = ใช้โดย {label} แล้ว เลือก�
 settings.key.bare_win = หากไม่มี Ctrl, Alt, Shift หรือ Win แป้นนั้นจะถูกยึดจากทุกแอป
 settings.key.bare_mac = หากไม่มี Ctrl, Alt, Shift หรือ Cmd แป้นนั้นจะถูกยึดจากทุกแอป
 settings.key.bare_linux = หากไม่มี Ctrl, Alt, Shift หรือ Super แป้นนั้นจะถูกยึดจากทุกแอป
+settings.key.print_screen = Windows ใช้ปุ่มนี้เปิด Snipping Tool ดู {section}
 settings.folder.relative = โฟลเดอร์แบบสัมพัทธ์จะถูกบันทึกใต้โฟลเดอร์ที่เริ่ม Rustshot
 settings.folder.no_drive = โฟลเดอร์ที่ไม่มีไดรฟ์จะถูกบันทึกโดยอิงจากรากของไดรฟ์ปัจจุบัน
 settings.folder.no_such_drive = ไม่มีไดรฟ์ {drive} ในคอมพิวเตอร์เครื่องนี้

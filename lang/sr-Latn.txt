@@ -87,6 +87,7 @@ settings.key.used_by = Već se koristi za: {label}. Izaberite drugu.
 settings.key.bare_win = Bez tastera Ctrl, Alt, Shift ili Win taj taster se oduzima svim aplikacijama.
 settings.key.bare_mac = Bez tastera Ctrl, Alt, Shift ili Cmd taj taster se oduzima svim aplikacijama.
 settings.key.bare_linux = Bez tastera Ctrl, Alt, Shift ili Super taj taster se oduzima svim aplikacijama.
+settings.key.print_screen = Windows njime otvara Alatku za isecanje. Pogledajte {section}.
 settings.folder.relative = Relativna fascikla se čuva unutar fascikle iz koje je Rustshot pokrenut.
 settings.folder.no_drive = Fascikla bez disk jedinice čuva se u odnosu na koren trenutne disk jedinice.
 settings.folder.no_such_drive = Disk jedinica {drive} ne postoji na ovom računaru.

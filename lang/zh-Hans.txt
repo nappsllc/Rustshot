@@ -87,6 +87,7 @@ settings.key.used_by = 已被“{label}”使用。请另选。
 settings.key.bare_win = 不带 Ctrl、Alt、Shift 或 Win 时，所有应用都无法再使用该键。
 settings.key.bare_mac = 不带 Ctrl、Alt、Shift 或 Cmd 时，所有应用都无法再使用该键。
 settings.key.bare_linux = 不带 Ctrl、Alt、Shift 或 Super 时，所有应用都无法再使用该键。
+settings.key.print_screen = Windows 用此键打开截图工具。请看 {section}。
 settings.folder.relative = 相对路径的文件夹保存在 Rustshot 启动时所在的文件夹下。
 settings.folder.no_drive = 没有驱动器号的文件夹相对于当前驱动器的根目录保存。
 settings.folder.no_such_drive = 此电脑上没有驱动器 {drive}。

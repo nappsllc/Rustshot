@@ -87,6 +87,7 @@ settings.key.used_by = Již používá akce {label}. Zvolte jinou.
 settings.key.bare_win = Bez Ctrl, Alt, Shift nebo Win tuto klávesu odebere všem aplikacím.
 settings.key.bare_mac = Bez Ctrl, Alt, Shift nebo Cmd tuto klávesu odebere všem aplikacím.
 settings.key.bare_linux = Bez Ctrl, Alt, Shift nebo Super tuto klávesu odebere všem aplikacím.
+settings.key.print_screen = Windows jí otevírá Výstřižky. Viz {section}.
 settings.folder.relative = Relativní složka se ukládá do složky, ze které byl Rustshot spuštěn.
 settings.folder.no_drive = Složka bez jednotky se ukládá relativně ke kořeni aktuální jednotky.
 settings.folder.no_such_drive = Jednotka {drive} v tomto počítači není.

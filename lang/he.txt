@@ -87,6 +87,7 @@ settings.key.used_by = כבר בשימוש עבור {label}. בחר צירוף �
 settings.key.bare_win = ללא Ctrl, Alt, Shift או Win, המקש נלקח מכל האפליקציות.
 settings.key.bare_mac = ללא Ctrl, Alt, Shift או Cmd, המקש נלקח מכל האפליקציות.
 settings.key.bare_linux = ללא Ctrl, Alt, Shift או Super, המקש נלקח מכל האפליקציות.
+settings.key.print_screen = Windows פותח איתו את כלי החיתוך. ראו {section}.
 settings.folder.relative = תיקייה יחסית נשמרת בתוך התיקייה שממנה הופעל Rustshot.
 settings.folder.no_drive = תיקייה ללא כונן נשמרת ביחס לשורש הכונן הנוכחי.
 settings.folder.no_such_drive = הכונן {drive} לא קיים במחשב זה.

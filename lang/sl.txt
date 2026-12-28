@@ -87,6 +87,7 @@ settings.key.used_by = Že uporablja: {label}. Izberite drugo.
 settings.key.bare_win = Brez Ctrl, Alt, Shift ali Win to tipko odvzame vsem aplikacijam.
 settings.key.bare_mac = Brez Ctrl, Alt, Shift ali Cmd to tipko odvzame vsem aplikacijam.
 settings.key.bare_linux = Brez Ctrl, Alt, Shift ali Super to tipko odvzame vsem aplikacijam.
+settings.key.print_screen = Windows z njo odpre Orodje za izrezovanje. Glejte {section}.
 settings.folder.relative = Relativna mapa se shrani pod mapo, v kateri je bil zagnan Rustshot.
 settings.folder.no_drive = Mapa brez pogona se shrani relativno glede na koren trenutnega pogona.
 settings.folder.no_such_drive = Pogona {drive} ni v tem računalniku.

@@ -87,6 +87,7 @@ settings.key.used_by = Al in gebruik door {label}. Kies een andere.
 settings.key.bare_win = Zonder Ctrl, Alt, Shift of Win wordt die toets in elke app overgenomen.
 settings.key.bare_mac = Zonder Ctrl, Alt, Shift of Cmd wordt die toets in elke app overgenomen.
 settings.key.bare_linux = Zonder Ctrl, Alt, Shift of Super wordt die toets in elke app overgenomen.
+settings.key.print_screen = Windows opent hiermee het Knipprogramma. Zie {section}.
 settings.folder.relative = Een relatieve map komt onder de map waarin Rustshot is gestart.
 settings.folder.no_drive = Een map zonder station is relatief ten opzichte van de hoofdmap van het huidige station.
 settings.folder.no_such_drive = Station {drive} bestaat niet op deze computer.

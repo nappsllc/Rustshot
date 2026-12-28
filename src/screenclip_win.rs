@@ -488,6 +488,30 @@ pub mod reg {
         }
     }
 
+    /// Windows' "Use the Print screen key to open screen capture" (`None`:
+    /// never set).
+    pub fn snip_key_value() -> Option<u32> {
+        let (mut val, mut len) = (0u32, size_of::<u32>() as u32);
+        let r = unsafe {
+            RegGetValueW(
+                HKEY_CURRENT_USER,
+                windows::core::w!(r"Control Panel\Keyboard"),
+                windows::core::w!("PrintScreenKeyForSnippingEnabled"),
+                RRF_RT_REG_DWORD,
+                None,
+                Some((&raw mut val).cast()),
+                Some(&raw mut len),
+            )
+        };
+        (r == ERROR_SUCCESS).then_some(val)
+    }
+
+    /// The Windows build number (0: unknown).
+    pub fn os_build() -> u32 {
+        let key = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
+        get_in(HKEY_LOCAL_MACHINE, key, Some("CurrentBuildNumber"), RRF_RT_REG_SZ).and_then(|b| b.trim().parse().ok()).unwrap_or(0)
+    }
+
     fn exists_in(root: HKEY, key: &str) -> bool {
         let mut h = HKEY::default();
         let r = unsafe { RegOpenKeyExW(root, &HSTRING::from(key), None, KEY_READ, &mut h) };
@@ -680,6 +704,29 @@ pub mod reg {
     }
 }
 
+/// The first Windows 11 build that gives Print Screen to the Snipping
+/// Tool while the user never touched the setting.
+const SNIP_KEY_BUILD: u32 = 22621;
+
+/// Print Screen belongs to Windows' screen capture: Settings >
+/// Accessibility > Keyboard > "Use the Print screen key to open screen
+/// capture" (`value`; `None`: never set, on by default in Windows 11).
+/// `RegisterHotKey` still succeeds for the key then, but the hotkey never
+/// fires.
+pub fn snip_key_on(value: Option<u32>, build: u32) -> bool {
+    value.map_or(build >= SNIP_KEY_BUILD, |v| v != 0)
+}
+
+/// [`snip_key_on`] on this computer (read only; false off Windows).
+pub fn windows_keeps_print_screen() -> bool {
+    #[cfg(windows)]
+    {
+        snip_key_on(reg::snip_key_value(), reg::os_build())
+    }
+    #[cfg(not(windows))]
+    false
+}
+
 /// Win+Shift+S can open Rustshot here: Windows (the installer and
 /// portable builds register, the Store build's manifest declares it).
 pub fn available() -> bool {
@@ -826,6 +873,15 @@ pub fn repoint_on_start() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Windows' Print Screen setting: as set, else on from Windows 11.
+    #[test]
+    fn print_screen_setting() {
+        assert!(snip_key_on(Some(1), 19045) && snip_key_on(None, 26100));
+        assert!(!snip_key_on(Some(0), 26100) && !snip_key_on(None, 19045) && !snip_key_on(None, 0));
+        #[cfg(windows)]
+        assert!(reg::os_build() > 9000);
+    }
 
     fn req(mode: Mode, delay_s: u32) -> Request {
         Request { mode: Some(mode), delay_s }

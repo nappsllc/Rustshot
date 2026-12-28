@@ -87,6 +87,7 @@ settings.key.used_by = Déjà utilisé par {label}. Choisissez-en un autre.
 settings.key.bare_win = Sans Ctrl, Alt, Shift ou Win, cette touche est retirée à toutes les applications.
 settings.key.bare_mac = Sans Ctrl, Alt, Shift ou Cmd, cette touche est retirée à toutes les applications.
 settings.key.bare_linux = Sans Ctrl, Alt, Shift ou Super, cette touche est retirée à toutes les applications.
+settings.key.print_screen = Windows ouvre l’Outil Capture d’écran avec. Voir {section}.
 settings.folder.relative = Un dossier relatif est créé dans le dossier depuis lequel Rustshot a été lancé.
 settings.folder.no_drive = Un dossier sans lecteur est relatif à la racine du lecteur actuel.
 settings.folder.no_such_drive = Le lecteur {drive} n’existe pas sur cet ordinateur.

@@ -87,6 +87,7 @@ settings.key.used_by = Bruges allerede af {label}. Vælg en anden.
 settings.key.bare_win = Uden Ctrl, Alt, Shift eller Win tages tasten fra alle apps.
 settings.key.bare_mac = Uden Ctrl, Alt, Shift eller Cmd tages tasten fra alle apps.
 settings.key.bare_linux = Uden Ctrl, Alt, Shift eller Super tages tasten fra alle apps.
+settings.key.print_screen = Windows åbner Klippeværktøj med den. Se {section}.
 settings.folder.relative = En relativ mappe gemmes under den mappe, Rustshot blev startet i.
 settings.folder.no_drive = En mappe uden drev gemmes i forhold til roden af det aktuelle drev.
 settings.folder.no_such_drive = Drevet {drive} findes ikke på denne computer.

@@ -87,6 +87,7 @@ settings.key.used_by = Уже зайнято: {label}. Виберіть інше
 settings.key.bare_win = Без Ctrl, Alt, Shift або Win ця клавіша перестане працювати в усіх програмах.
 settings.key.bare_mac = Без Ctrl, Alt, Shift або Cmd ця клавіша перестане працювати в усіх програмах.
 settings.key.bare_linux = Без Ctrl, Alt, Shift або Super ця клавіша перестане працювати в усіх програмах.
+settings.key.print_screen = Windows відкриває нею «Ножиці». Див. {section}.
 settings.folder.relative = Відносна папка відраховується від папки, з якої запущено Rustshot.
 settings.folder.no_drive = Папка без диска відраховується від кореня поточного диска.
 settings.folder.no_such_drive = Диска {drive} немає на цьому комп'ютері.

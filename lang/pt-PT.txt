@@ -87,6 +87,7 @@ settings.key.used_by = Já utilizado por {label}. Escolha outro.
 settings.key.bare_win = Sem Ctrl, Alt, Shift ou Win, essa tecla deixa de funcionar em todas as outras aplicações.
 settings.key.bare_mac = Sem Ctrl, Alt, Shift ou Cmd, essa tecla deixa de funcionar em todas as outras aplicações.
 settings.key.bare_linux = Sem Ctrl, Alt, Shift ou Super, essa tecla deixa de funcionar em todas as outras aplicações.
+settings.key.print_screen = O Windows abre a Ferramenta de Recorte com ela. Consulte {section}.
 settings.folder.relative = Uma pasta relativa é guardada dentro da pasta onde o Rustshot foi iniciado.
 settings.folder.no_drive = Uma pasta sem unidade é guardada relativamente à raiz da unidade atual.
 settings.folder.no_such_drive = A unidade {drive} não existe neste computador.

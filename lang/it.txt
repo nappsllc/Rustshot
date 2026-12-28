@@ -87,6 +87,7 @@ settings.key.used_by = Già usata per {label}. Scegline un'altra.
 settings.key.bare_win = Senza Ctrl, Alt, Shift o Win sottrae quel tasto a tutte le app.
 settings.key.bare_mac = Senza Ctrl, Alt, Shift o Cmd sottrae quel tasto a tutte le app.
 settings.key.bare_linux = Senza Ctrl, Alt, Shift o Super sottrae quel tasto a tutte le app.
+settings.key.print_screen = Windows ci apre lo Strumento di cattura. Vedi {section}.
 settings.folder.relative = Una cartella relativa viene creata dentro la cartella da cui è stato avviato Rustshot.
 settings.folder.no_drive = Una cartella senza unità viene creata a partire dalla radice dell'unità corrente.
 settings.folder.no_such_drive = L'unità {drive} non è presente in questo computer.

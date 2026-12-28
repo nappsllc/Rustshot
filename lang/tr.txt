@@ -87,6 +87,7 @@ settings.key.used_by = Zaten şunun için kullanılıyor: {label}. Başka bir ta
 settings.key.bare_win = Ctrl, Alt, Shift veya Win olmadan bu tuş tüm uygulamalardan alınır.
 settings.key.bare_mac = Ctrl, Alt, Shift veya Cmd olmadan bu tuş tüm uygulamalardan alınır.
 settings.key.bare_linux = Ctrl, Alt, Shift veya Super olmadan bu tuş tüm uygulamalardan alınır.
+settings.key.print_screen = Windows bununla Ekran Alıntısı Aracı'nı açar. Bkz. {section}.
 settings.folder.relative = Göreli bir klasör, Rustshot'ın başlatıldığı klasörün altına kaydedilir.
 settings.folder.no_drive = Sürücüsü olmayan bir klasör, geçerli sürücünün köküne göre kaydedilir.
 settings.folder.no_such_drive = Bu bilgisayarda {drive} sürücüsü yok.

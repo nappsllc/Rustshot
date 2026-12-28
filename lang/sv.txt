@@ -87,6 +87,7 @@ settings.key.used_by = Används redan av {label}. Välj en annan.
 settings.key.bare_win = Utan Ctrl, Alt, Shift eller Win tas tangenten från alla appar.
 settings.key.bare_mac = Utan Ctrl, Alt, Shift eller Cmd tas tangenten från alla appar.
 settings.key.bare_linux = Utan Ctrl, Alt, Shift eller Super tas tangenten från alla appar.
+settings.key.print_screen = Windows öppnar Skärmklippverktyget med den. Se {section}.
 settings.folder.relative = En relativ mapp sparas under mappen som Rustshot startades i.
 settings.folder.no_drive = En mapp utan enhet sparas relativt till roten på aktuell enhet.
 settings.folder.no_such_drive = Enheten {drive} finns inte på den här datorn.

@@ -226,6 +226,55 @@ fn conflicts_and_global_notes() {
     assert!(f.global_note(2).unwrap().contains("Quit Rustshot"));
 }
 
+/// Print Screen as a hotkey while Windows keeps the key for the Snipping
+/// Tool: the row says what works instead. Not with a modifier, nor with
+/// Windows' setting off, nor once Windows opens Rustshot.
+#[test]
+fn print_screen_kept_by_windows_is_noted() {
+    let mut s = Settings::new(Config::default(), None, PathBuf::from("config.toml"));
+    s.form.capture = Chord::parse("PrintScreen");
+    assert_eq!(s.global_message(0), None);
+    s.snip_key = true;
+    let note = s.global_message(0).unwrap();
+    assert!(note.contains("Snipping Tool") && note.contains("Capture"), "{note}");
+    assert!(!s.global_err(0), "not in use: a note only");
+    // The setting turned off in Windows and back here: gone.
+    s.read_snip_key = || false;
+    assert!(s.refocused() && !s.refocused());
+    assert_eq!(s.global_message(0), None);
+    s.snip_key = true;
+    s.handler = Handler::Ours;
+    assert_eq!(s.global_message(0), None);
+    s.handler = Handler::None;
+    s.form.capture = Chord::parse("Ctrl+PrintScreen");
+    assert_eq!(s.global_message(0), None);
+}
+
+/// The Print Screen note is one whole line in English and the
+/// `RUSTSHOT_FIT_LANGS` catalogs (longer pseudo-languages are cut)
+/// (RUSTSHOT_PREVIEW_DIR: `print-screen-note-<lang>.png`).
+#[test]
+fn print_screen_note_fits() {
+    for lang in preview::langs().into_iter().filter(|l| !l.starts_with("qps")) {
+        crate::i18n::with_lang(lang, || {
+            let mut s = sample();
+            s.section = KEYS_GLOBAL;
+            s.form.capture = Chord::parse("PrintScreen");
+            s.snip_key = true;
+            s.handler = Handler::None;
+            let mut focus = FocusState::default();
+            preview::take_problems();
+            let (img, _) = render(&mut s, &DARK, 2.0, &Input::default(), &mut focus);
+            preview::save(&format!("print-screen-note-{lang}.png"), &img);
+            let problems = preview::take_problems();
+            assert!(problems.is_empty(), "{lang}: {problems:#?}");
+            // (A cut line ends in "…", drawn first right to left.)
+            let cut: Vec<String> = preview::drawn_texts().into_iter().map(|t| t.0).filter(|t| t.contains('…')).collect();
+            assert!(cut.is_empty(), "{lang}: {cut:?}");
+        });
+    }
+}
+
 /// Reset to defaults puts every overlay key and global hotkey back.
 #[test]
 fn reset_to_defaults_covers_globals_too() {
@@ -244,6 +293,7 @@ fn settings_at(path: &Path) -> Settings {
     s.set_autostart = |_| Err(crate::autostart::Refusal::Failed("not in tests".into()));
     s.set_screenclip = |_| Err("not in tests".into());
     s.read_handler = || Handler::None;
+    s.read_snip_key = || false;
     s
 }
 

@@ -87,6 +87,7 @@ settings.key.used_by = Đã được dùng cho {label}. Hãy chọn phím khác.
 settings.key.bare_win = Không có Ctrl, Alt, Shift hoặc Win thì phím đó sẽ bị chiếm khỏi mọi ứng dụng.
 settings.key.bare_mac = Không có Ctrl, Alt, Shift hoặc Cmd thì phím đó sẽ bị chiếm khỏi mọi ứng dụng.
 settings.key.bare_linux = Không có Ctrl, Alt, Shift hoặc Super thì phím đó sẽ bị chiếm khỏi mọi ứng dụng.
+settings.key.print_screen = Windows mở Snipping Tool bằng phím này. Xem {section}.
 settings.folder.relative = Thư mục tương đối được lưu trong thư mục mà Rustshot được khởi động.
 settings.folder.no_drive = Thư mục không có ổ đĩa được lưu tương đối với gốc của ổ hiện tại.
 settings.folder.no_such_drive = Máy tính này không có ổ {drive}.

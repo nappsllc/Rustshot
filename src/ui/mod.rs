@@ -102,7 +102,9 @@ impl Input {
             }
             Ev::Key { vk, up, mods, .. } => {
                 self.mods = mods;
-                if !up {
+                // Windows sends a window only the release of Print Screen,
+                // never the press: the release is the key there.
+                if !up || (cfg!(windows) && vk == crate::wind::key::PRINTSCREEN) {
                     self.keys.push(KeyIn::Key { vk, mods });
                 }
             }

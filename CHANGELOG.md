@@ -4,6 +4,13 @@ Release notes for each version are on the GitHub release page
 (https://github.com/nappsllc/rustshot/releases). Lines here are for the
 next release.
 
+## 0.6.8
+
+- Windows: the shortcut boxes in Settings record Print Screen (pressing
+  it did nothing: Windows tells a window only of its release). While
+  Windows keeps the key for the Snipping Tool, a note under the shortcut
+  says so and where to change it.
+
 ## 0.6.7
 
 - Updates: users on 0.6.1 or earlier still need to download this

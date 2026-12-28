@@ -87,6 +87,7 @@ settings.key.used_by = Χρησιμοποιείται ήδη από: {label}. Ε
 settings.key.bare_win = Χωρίς Ctrl, Alt, Shift ή Win, αυτό το πλήκτρο δεν θα φτάνει σε καμία άλλη εφαρμογή.
 settings.key.bare_mac = Χωρίς Ctrl, Alt, Shift ή Cmd, αυτό το πλήκτρο δεν θα φτάνει σε καμία άλλη εφαρμογή.
 settings.key.bare_linux = Χωρίς Ctrl, Alt, Shift ή Super, αυτό το πλήκτρο δεν θα φτάνει σε καμία άλλη εφαρμογή.
+settings.key.print_screen = Τα Windows ανοίγουν με αυτό το Εργαλείο αποκομμάτων. Δείτε {section}.
 settings.folder.relative = Ένας σχετικός φάκελος αποθηκεύεται μέσα στον φάκελο από τον οποίο ξεκίνησε το Rustshot.
 settings.folder.no_drive = Ένας φάκελος χωρίς μονάδα δίσκου αποθηκεύεται σχετικά με τη ρίζα της τρέχουσας μονάδας.
 settings.folder.no_such_drive = Η μονάδα {drive} δεν υπάρχει σε αυτόν τον υπολογιστή.

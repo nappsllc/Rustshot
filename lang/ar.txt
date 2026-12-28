@@ -87,6 +87,7 @@ settings.key.used_by = مستخدم بالفعل في «{label}». اختر غي
 settings.key.bare_win = بدون Ctrl أو Alt أو Shift أو Win يأخذ هذا المفتاح من كل التطبيقات.
 settings.key.bare_mac = بدون Ctrl أو Alt أو Shift أو Cmd يأخذ هذا المفتاح من كل التطبيقات.
 settings.key.bare_linux = بدون Ctrl أو Alt أو Shift أو Super يأخذ هذا المفتاح من كل التطبيقات.
+settings.key.print_screen = يفتح Windows به «أداة القطع». راجع {section}.
 settings.folder.relative = يُحفظ المجلد النسبي داخل المجلد الذي تم تشغيل Rustshot منه.
 settings.folder.no_drive = يُحفظ المجلد الذي لا يحدد محرك أقراص نسبةً إلى جذر محرك الأقراص الحالي.
 settings.folder.no_such_drive = محرك الأقراص {drive} غير موجود على هذا الكمبيوتر.

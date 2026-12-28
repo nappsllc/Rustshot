@@ -87,6 +87,7 @@ settings.key.used_by = Jau naudojama: {label}. Pasirinkite kitą.
 settings.key.bare_win = Be Ctrl, Alt, Shift ar Win šis klavišas atimamas iš visų programų.
 settings.key.bare_mac = Be Ctrl, Alt, Shift ar Cmd šis klavišas atimamas iš visų programų.
 settings.key.bare_linux = Be Ctrl, Alt, Shift ar Super šis klavišas atimamas iš visų programų.
+settings.key.print_screen = Windows juo atidaro Iškarpų įrankį. Žr. {section}.
 settings.folder.relative = Santykinis aplankas išsaugomas po aplanku, kuriame Rustshot buvo paleista.
 settings.folder.no_drive = Aplankas be disko išsaugomas dabartinio disko šaknies atžvilgiu.
 settings.folder.no_such_drive = Šiame kompiuteryje nėra disko {drive}.

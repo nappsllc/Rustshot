@@ -87,6 +87,7 @@ settings.key.used_by = Вече се използва за {label}. Избере
 settings.key.bare_win = Без Ctrl, Alt, Shift или Win този клавиш се отнема от всички приложения.
 settings.key.bare_mac = Без Ctrl, Alt, Shift или Cmd този клавиш се отнема от всички приложения.
 settings.key.bare_linux = Без Ctrl, Alt, Shift или Super този клавиш се отнема от всички приложения.
+settings.key.print_screen = Windows отваря с него „Инструмент за изрязване“. Вижте {section}.
 settings.folder.relative = Относителна папка се създава в папката, от която е стартиран Rustshot.
 settings.folder.no_drive = Папка без устройство се създава спрямо корена на текущото устройство.
 settings.folder.no_such_drive = Устройство {drive} не съществува на този компютър.

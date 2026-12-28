@@ -87,6 +87,7 @@ settings.key.used_by = Już używany przez: {label}. Wybierz inny.
 settings.key.bare_win = Bez Ctrl, Alt, Shift lub Win ten klawisz zostanie odebrany wszystkim aplikacjom.
 settings.key.bare_mac = Bez Ctrl, Alt, Shift lub Cmd ten klawisz zostanie odebrany wszystkim aplikacjom.
 settings.key.bare_linux = Bez Ctrl, Alt, Shift lub Super ten klawisz zostanie odebrany wszystkim aplikacjom.
+settings.key.print_screen = Windows otwiera nim Narzędzie Wycinanie. Zobacz {section}.
 settings.folder.relative = Folder względny jest zapisywany w folderze, z którego uruchomiono Rustshot.
 settings.folder.no_drive = Folder bez dysku jest zapisywany względem katalogu głównego bieżącego dysku.
 settings.folder.no_such_drive = Dysku {drive} nie ma na tym komputerze.

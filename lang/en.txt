@@ -90,6 +90,7 @@ settings.key.used_by = Already used by {label}. Choose another.
 settings.key.bare_win = Without Ctrl, Alt, Shift or Win it takes that key from every app.
 settings.key.bare_mac = Without Ctrl, Alt, Shift or Cmd it takes that key from every app.
 settings.key.bare_linux = Without Ctrl, Alt, Shift or Super it takes that key from every app.
+settings.key.print_screen = Windows opens the Snipping Tool with it. See the {section} section.
 settings.folder.relative = A relative folder is saved under the folder Rustshot was started in.
 settings.folder.no_drive = A folder without a drive is saved relative to the root of the current drive.
 settings.folder.no_such_drive = Drive {drive} is not on this computer.

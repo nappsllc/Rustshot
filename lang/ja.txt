@@ -87,6 +87,7 @@ settings.key.used_by = すでに {label} で使われています。別のキー
 settings.key.bare_win = Ctrl、Alt、Shift、Win なしでは、そのキーがすべてのアプリで使えなくなります。
 settings.key.bare_mac = Ctrl、Alt、Shift、Cmd なしでは、そのキーがすべてのアプリで使えなくなります。
 settings.key.bare_linux = Ctrl、Alt、Shift、Super なしでは、そのキーがすべてのアプリで使えなくなります。
+settings.key.print_screen = Windows はこのキーで Snipping Tool を開きます。{section} を参照
 settings.folder.relative = 相対パスのフォルダーは、Rustshot を起動したフォルダーの下に保存されます。
 settings.folder.no_drive = ドライブ指定のないフォルダーは、現在のドライブのルートからの相対パスになります。
 settings.folder.no_such_drive = ドライブ {drive} はこのコンピューターにありません。

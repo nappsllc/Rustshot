@@ -87,6 +87,7 @@ settings.key.used_by = Már használja: {label}. Válasszon másikat.
 settings.key.bare_win = Ctrl, Alt, Shift vagy Win nélkül ezt a billentyűt minden alkalmazástól elveszi.
 settings.key.bare_mac = Ctrl, Alt, Shift vagy Cmd nélkül ezt a billentyűt minden alkalmazástól elveszi.
 settings.key.bare_linux = Ctrl, Alt, Shift vagy Super nélkül ezt a billentyűt minden alkalmazástól elveszi.
+settings.key.print_screen = A Windows ezzel a Képmetszőt nyitja meg. Lásd: {section}.
 settings.folder.relative = A relatív mappa abban a mappában jön létre, ahonnan a Rustshot elindult.
 settings.folder.no_drive = A meghajtó nélküli mappa az aktuális meghajtó gyökeréhez képest jön létre.
 settings.folder.no_such_drive = Ez a meghajtó nincs a számítógépen: {drive}

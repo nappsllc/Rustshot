@@ -87,6 +87,7 @@ settings.key.used_by = पहले से {label} द्वारा उपय�
 settings.key.bare_win = Ctrl, Alt, Shift या Win के बिना यह कुंजी हर ऐप से छिन जाती है।
 settings.key.bare_mac = Ctrl, Alt, Shift या Cmd के बिना यह कुंजी हर ऐप से छिन जाती है।
 settings.key.bare_linux = Ctrl, Alt, Shift या Super के बिना यह कुंजी हर ऐप से छिन जाती है।
+settings.key.print_screen = Windows इससे स्निपिंग टूल खोलता है। {section} देखें।
 settings.folder.relative = सापेक्ष फ़ोल्डर उस फ़ोल्डर के अंदर सहेजा जाता है जिसमें Rustshot शुरू हुआ था।
 settings.folder.no_drive = बिना ड्राइव वाला फ़ोल्डर मौजूदा ड्राइव के रूट के सापेक्ष सहेजा जाता है।
 settings.folder.no_such_drive = ड्राइव {drive} इस कंप्यूटर पर नहीं है।

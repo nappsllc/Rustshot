@@ -87,6 +87,7 @@ settings.key.used_by = Bereits belegt durch {label}. Andere wählen.
 settings.key.bare_win = Ohne Ctrl, Alt, Shift oder Win wird diese Taste allen Apps entzogen.
 settings.key.bare_mac = Ohne Ctrl, Alt, Shift oder Cmd wird diese Taste allen Apps entzogen.
 settings.key.bare_linux = Ohne Ctrl, Alt, Shift oder Super wird diese Taste allen Apps entzogen.
+settings.key.print_screen = Windows öffnet damit das Snipping Tool. Siehe {section}.
 settings.folder.relative = Ein relativer Ordner liegt unter dem Ordner, in dem Rustshot gestartet wurde.
 settings.folder.no_drive = Ein Ordner ohne Laufwerk liegt relativ zum Stamm des aktuellen Laufwerks.
 settings.folder.no_such_drive = Laufwerk {drive} gibt es auf diesem Computer nicht.

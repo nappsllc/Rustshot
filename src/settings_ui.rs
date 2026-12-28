@@ -1062,6 +1062,10 @@ pub struct Settings {
     pub autostart_status: Option<crate::autostart::Status>,
     set_screenclip: fn(bool) -> Result<(), String>,
     read_handler: fn() -> Handler,
+    /// Windows keeps Print Screen for its own screen capture
+    /// ([`crate::screenclip_win::windows_keeps_print_screen`]).
+    snip_key: bool,
+    read_snip_key: fn() -> bool,
 }
 
 /// How long the toast shows.
@@ -1103,6 +1107,8 @@ impl Settings {
             autostart_status: None,
             set_screenclip: crate::screenclip_win::set,
             read_handler: crate::screenclip_win::handler,
+            snip_key: false,
+            read_snip_key: crate::screenclip_win::windows_keeps_print_screen,
         }
     }
 
@@ -1112,6 +1118,7 @@ impl Settings {
         self.screenclip = state;
         self.form.screenclip = state;
         self.handler = handler;
+        self.snip_key = (self.read_snip_key)();
         self
     }
 
@@ -1210,9 +1217,11 @@ impl Settings {
     /// says so. Other focus changes read nothing (the read may load a
     /// package's resources). Returns whether anything changed.
     pub fn refocused(&mut self) -> bool {
+        // (Windows' Print Screen setting: one cheap value.)
+        let snip = std::mem::replace(&mut self.snip_key, (self.read_snip_key)()) != self.snip_key;
         let guide = matches!(self.modal, Some(Modal::Guide { .. }));
         if self.screenclip != Some(true) || !(guide || self.guide_away) {
-            return false;
+            return snip;
         }
         let was = std::mem::replace(&mut self.handler, (self.read_handler)());
         if self.handler == Handler::Ours && was != Handler::Ours {
@@ -1228,7 +1237,7 @@ impl Settings {
         if let Some(Modal::Guide { broken, .. }) = &mut self.modal {
             *broken = broken_now;
         }
-        self.handler != was
+        snip || self.handler != was
     }
 
     /// The toast is showing (the window animates until it goes).
@@ -1492,13 +1501,24 @@ impl Settings {
             || self.slot_failure(slot).is_some_and(|f| f.cause == hotkey::Cause::InUse)
     }
 
+    /// Hotkey `slot` is Print Screen alone, but Windows opens another app
+    /// with it: the hotkey registers and never fires, so say what works.
+    /// (Nothing when Windows opens Rustshot: the key works then.)
+    fn print_screen_note(&self, slot: usize) -> Option<String> {
+        let c = self.form.global(slot)?;
+        let bare = c.vk == wind::key::PRINTSCREEN && !(c.ctrl || c.alt || c.shift || c.meta);
+        (bare && self.snip_key && self.handler != Handler::Ours)
+            .then(|| tr!("settings.key.print_screen", section = tr!("settings.section.capture")))
+    }
+
     /// The message under global hotkey `slot`: a clash with another
-    /// global first, then a failed registration, then a bare key.
+    /// global first, then a failed registration, then a key Windows keeps
+    /// or a bare one.
     pub fn global_message(&self, slot: usize) -> Option<String> {
         let note = self.form.global_note(slot);
         match note {
             Some(n) if self.form.global_clash_slot(slot).is_some() => Some(n),
-            n => self.hotkey_slot_note(slot).or(n),
+            n => self.hotkey_slot_note(slot).or_else(|| self.print_screen_note(slot)).or(n),
         }
     }
 

@@ -87,6 +87,7 @@ settings.key.used_by = Jo käytössä: {label}. Valitse toinen.
 settings.key.bare_win = Ilman Ctrl-, Alt-, Shift- tai Win-näppäintä näppäin viedään kaikilta sovelluksilta.
 settings.key.bare_mac = Ilman Ctrl-, Alt-, Shift- tai Cmd-näppäintä näppäin viedään kaikilta sovelluksilta.
 settings.key.bare_linux = Ilman Ctrl-, Alt-, Shift- tai Super-näppäintä näppäin viedään kaikilta sovelluksilta.
+settings.key.print_screen = Windows avaa sillä Leikkaustyökalun. Katso {section}.
 settings.folder.relative = Suhteellinen kansio tallennetaan kansioon, josta Rustshot käynnistettiin.
 settings.folder.no_drive = Kansio ilman asemaa tallennetaan suhteessa nykyisen aseman juureen.
 settings.folder.no_such_drive = Asemaa {drive} ei ole tässä tietokoneessa.

@@ -87,6 +87,7 @@ settings.key.used_by = Deja folosită pentru {label}. Alegeți alta.
 settings.key.bare_win = Fără Ctrl, Alt, Shift sau Win, tasta este preluată din toate aplicațiile.
 settings.key.bare_mac = Fără Ctrl, Alt, Shift sau Cmd, tasta este preluată din toate aplicațiile.
 settings.key.bare_linux = Fără Ctrl, Alt, Shift sau Super, tasta este preluată din toate aplicațiile.
+settings.key.print_screen = Windows deschide Instrument de decupare cu ea. Vezi {section}.
 settings.folder.relative = Un folder relativ se află în folderul din care a pornit Rustshot.
 settings.folder.no_drive = Un folder fără unitate se află relativ la rădăcina unității curente.
 settings.folder.no_such_drive = Unitatea {drive} nu există pe acest computer.

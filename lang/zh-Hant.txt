@@ -87,6 +87,7 @@ settings.key.used_by = 已被「{label}」使用。請另選。
 settings.key.bare_win = 不搭配 Ctrl、Alt、Shift 或 Win 時，所有應用程式都無法再使用該鍵。
 settings.key.bare_mac = 不搭配 Ctrl、Alt、Shift 或 Cmd 時，所有應用程式都無法再使用該鍵。
 settings.key.bare_linux = 不搭配 Ctrl、Alt、Shift 或 Super 時，所有應用程式都無法再使用該鍵。
+settings.key.print_screen = Windows 用此鍵開啟剪取工具。請看 {section}。
 settings.folder.relative = 相對路徑的資料夾會存在 Rustshot 啟動時所在的資料夾下。
 settings.folder.no_drive = 沒有磁碟機代號的資料夾會相對於目前磁碟機的根目錄儲存。
 settings.folder.no_such_drive = 這部電腦上沒有磁碟機 {drive}。
