@@ -459,11 +459,12 @@ fn shift_constrains_lines_and_shapes() {
     let Obj::Line { b, .. } = ed(&mut a).objects[0] else { panic!("line") };
     assert!((b.y - 200.0).abs() < 0.01 && (b.x - 200.0 - 100.5f32).abs() < 0.5, "snapped flat: {b:?}");
     {
+        // (Clear of the first line: on it, Ctrl would pick that one up.)
         let _m = hold(CTRL);
-        drag(&mut a, (200, 200), (300, 290));
+        drag(&mut a, (200, 300), (300, 390));
     }
     let Obj::Line { b, .. } = ed(&mut a).objects[1] else { panic!("line") };
-    assert!((b.x - 200.0 - (b.y - 200.0)).abs() < 0.01, "snapped to 45 degrees: {b:?}");
+    assert!((b.x - 200.0 - (b.y - 300.0)).abs() < 0.01, "snapped to 45 degrees: {b:?}");
     key(&mut a, 'R' as u32);
     {
         let _m = hold(SHIFT);

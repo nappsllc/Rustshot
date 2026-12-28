@@ -150,7 +150,9 @@ pointer turns into the move cursor and a faint outline shows what a press
 picks up. Drag it to move it, click it to select it. A drawing tool
 draws over objects; hold <kbd>Ctrl</kbd> and it picks them up the same way
 (<kbd>Ctrl</kbd>+drag moves, <kbd>Ctrl</kbd>+click selects), without
-switching tools. A click (no drag) with the callout tool on a callout
+switching tools. (To draw with a tool's own <kbd>Ctrl</kbd>, such as a
+45° line, starting on an object, press <kbd>Ctrl</kbd> after the stroke
+starts.) A click (no drag) with the callout tool on a callout
 types in that one. A dragged object snaps
 to other objects' edges and the selection's center within 6 px (hold
 <kbd>Alt</kbd> to drag without snapping). Resize a selected one by its square handles,
