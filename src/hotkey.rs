@@ -686,6 +686,27 @@ impl Hotkeys {
         }
     }
 
+    /// Tests: hotkeys with nothing registered.
+    #[cfg(test)]
+    pub fn idle() -> Self {
+        let (tx, rx) = crate::chan::channel();
+        Self {
+            rx,
+            tx,
+            #[cfg(not(target_os = "macos"))]
+            worker: None,
+            #[cfg(not(target_os = "macos"))]
+            started: None,
+            specs: Default::default(),
+            #[cfg(not(target_os = "macos"))]
+            told: Vec::new(),
+            #[cfg(not(target_os = "macos"))]
+            news: Vec::new(),
+            #[cfg(not(target_os = "macos"))]
+            rec: RecKeys::default(),
+        }
+    }
+
     /// A recording started (`on`) or ended: register the while-recording
     /// chords of `cfg` (pause, mute, hide pill) or release them. Also
     /// after a config reload while recording (changed chords register

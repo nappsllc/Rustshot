@@ -4,6 +4,12 @@ Release notes for each version are on the GitHub release page
 (https://github.com/nappsllc/rustshot/releases). Lines here are for the
 next release.
 
+- Linux: with Rustshot running in the background, the capture overlay no
+  longer freezes for seconds after a key or mouse press. Every mouse move
+  and key started a `gsettings` process (light or dark desktop?) and
+  waited for it. It is now asked at most every 2 seconds, off the
+  window's thread; History, which asked on every repaint, too.
+
 ## 0.6.7
 
 - Updates: users on 0.6.1 or earlier still need to download this

@@ -676,7 +676,10 @@ impl App {
         // The startup registration's failures (and fallbacks).
         if let Some(h) = self.hot.as_mut() {
             let news = h.take_news();
-            tell_hotkey_failures(&news, theme::resolve(&self.cfg));
+            // This runs on every event, and the theme asks the desktop.
+            if !news.is_empty() {
+                tell_hotkey_failures(&news, theme::resolve(&self.cfg));
+            }
         }
         self.poll_upload();
         self.poll_ocr();
