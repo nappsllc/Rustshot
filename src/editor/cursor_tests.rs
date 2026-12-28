@@ -585,3 +585,95 @@ fn pointer_restored_on_focus_loss_and_close() {
     assert!(!matches!(a.st, State::Edit(_)), "Esc closes the overlay");
     assert_eq!(a.cursor(), Cursor::Arrow, "closed: the pointer");
 }
+
+/// The pencil and the marker: a circle as wide as the stroke stands in
+/// for the pointer where a press draws, and nowhere else.
+#[test]
+fn pen_tip_replaces_the_pointer_where_a_press_draws() {
+    let mut a = with(Some(SEL), vec![rect(300.0, 300.0, 200.0, 100.0)], Some(Tool::Path));
+    let e = ed(&mut a);
+    let tip = |e: &Edit, x: f32, y: f32| e.tip_at(Pt::new(x, y), NONE);
+    for t in [Tool::Path, Tool::Marker] {
+        e.tool = Some(t);
+        assert_eq!(tip(e, 1000.0, 600.0).map(|t| (t.c, t.d)), Some((Pt::new(1000.0, 600.0), e.mem.size(t))), "{t:?}");
+        assert_eq!(ptr(e, 1000.0, 600.0), Cursor::Hidden);
+        assert_eq!(e.pointer_at(Pt::new(1000.0, 600.0), NONE, false), Cursor::Cross, "no focus: the pointer");
+        // An object to pick up and the region's handles: their cursors.
+        assert_eq!((tip(e, 350.0, 301.0), ptr(e, 350.0, 301.0)), (None, Cursor::Move));
+        assert_eq!((tip(e, SEL.x, SEL.y), ptr(e, SEL.x, SEL.y)), (None, Cursor::SizeNWSE));
+        // The toolbar, and off the capture.
+        let bar = mid(e.toolbar.as_ref().expect("toolbar").bar);
+        assert_eq!((e.tip_at(bar, NONE), e.pointer_at(bar, NONE, true)), (None, Cursor::Arrow));
+        assert_eq!(tip(e, -5.0, 300.0), None);
+    }
+    // A selected object's handle.
+    e.obj.sel = vec![0];
+    e.prepare(None, (506, 406), Instant::now());
+    assert_eq!((tip(e, 506.0, 406.0), ptr(e, 506.0, 406.0)), (None, Cursor::SizeNWSE));
+    e.obj.sel.clear();
+    for t in [None, Some(Tool::Select), Some(Tool::Rect), Some(Tool::Line), Some(Tool::Text)] {
+        e.tool = t;
+        assert_eq!(tip(e, 1000.0, 600.0), None, "{t:?}");
+    }
+}
+
+/// The circle follows a plain move (each asks for a frame), a stroke and
+/// the wheel's size, and goes with the pointer onto the toolbar; the
+/// frames painted piecewise match a full one.
+#[test]
+fn pen_tip_follows_the_pointer() {
+    let mut a = with(Some(SEL), Vec::new(), Some(Tool::Path));
+    let shown = |a: &mut App| ed(a).scene.as_ref().unwrap().pen_tip.map(|t| (t.c.x as i32, t.c.y as i32, t.d));
+    a.frame();
+    for (x, y) in [(700, 500), (704, 500), (900, 620)] {
+        mv(&mut a, x, y);
+        let e = ed(&mut a);
+        assert!(e.track_tip(Pt::new(x as f32, y as f32)), "a frame is due");
+        let before = e.scene.clone();
+        e.prepare(None, (x, y), Instant::now());
+        let r = e.dirty_rects(before.as_ref());
+        assert!(r.iter().any(|r| x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1), "({x}, {y}) is repainted: {r:?}");
+        let d = e.mem.size(Tool::Path);
+        assert_eq!(shown(&mut a), Some((x, y, d)));
+    }
+    a.on_event(Ev::Wheel { delta: 120, x: 900, y: 620 });
+    a.frame();
+    assert_eq!(shown(&mut a), Some((900, 620, ed(&mut a).mem.size(Tool::Path))), "the new size at once");
+    down(&mut a, 900, 620);
+    mv(&mut a, 950, 640);
+    a.frame();
+    assert!(matches!(ed(&mut a).interact, Interact::Drawing { .. }));
+    assert_eq!(shown(&mut a).map(|t| (t.0, t.1)), Some((950, 640)), "while it draws");
+    up(&mut a, 950, 640);
+    // Off the canvas: one more frame takes it away, then none is due.
+    let bar = mid(ed(&mut a).toolbar.as_ref().expect("toolbar").bar);
+    assert!(ed(&mut a).track_tip(bar));
+    mv(&mut a, bar.x as i32, bar.y as i32);
+    a.frame();
+    assert_eq!(shown(&mut a), None);
+    assert!(!ed(&mut a).track_tip(bar));
+}
+
+/// On white, on black and on the pen's own color, 1 px and 50 px wide.
+#[test]
+fn pen_tip_shows_on_any_picture() {
+    let mut a = with(Some(SEL), Vec::new(), Some(Tool::Path));
+    let e = ed(&mut a);
+    let ui = chrome::Ui { th: &e.th, s: 1.0, font: e.ui_font };
+    for bg in [C4::rgb(255, 255, 255), C4::rgb(0, 0, 0), RED] {
+        for d in [1.0, 3.0, 50.0] {
+            let mut img = PixBuf::from_pixel(80, 80, [bg.r, bg.g, bg.b, 255]);
+            let t = assist::PenUi { c: Pt::new(40.0, 40.0), d, color: RED };
+            assist::pen_tip(&mut crate::uifb::Fb::new(img.as_raw_mut(), 80), &ui, &t);
+            let b = assist::pen_tip_bounds(&ui, &t);
+            let mut far = 0;
+            for (i, p) in img.as_raw().chunks(4).enumerate() {
+                let diff = p.iter().zip([bg.r, bg.g, bg.b]).map(|(a, b)| a.abs_diff(b) as i32).max().unwrap();
+                let (x, y) = ((i % 80) as f32, (i / 80) as f32);
+                assert!(diff == 0 || (x >= b.x.floor() && x < b.x1().ceil() && y >= b.y.floor() && y < b.y1().ceil()), "in its bounds");
+                far += (diff > 80) as i32;
+            }
+            assert!(far >= 8, "{bg:?} {d}: {far} px stand out");
+        }
+    }
+}

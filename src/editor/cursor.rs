@@ -22,6 +22,10 @@
 //! object to pick up, a handle, text), with the magnifier off, off the
 //! capture and while the overlay does not have the keyboard focus.
 //!
+//! The pencil and the marker have no cross: a circle as wide as their
+//! stroke is drawn at the pointer instead ([`Edit::tip_at`]), and the
+//! system pointer hidden the same way.
+//!
 //! Objects are picked up with the select tool, with no tool and with every
 //! drawing tool; Ctrl held draws over them instead.
 
@@ -156,8 +160,12 @@ impl Edit {
     /// cursor of what is under it ([`Edit::cursor_at`]), or none where the
     /// crosshair stands in for it (the cross there, and the drags that
     /// draw it: a new region, a resize, the ruler), while the overlay
-    /// has the keyboard focus (`focused`).
+    /// has the keyboard focus (`focused`). The pencil's and the marker's
+    /// tip stands in for it too.
     pub(super) fn pointer_at(&self, p: Pt, mods: Mods, focused: bool) -> Cursor {
+        if focused && self.tip_at(p, mods).is_some() {
+            return Cursor::Hidden;
+        }
         let c = self.cursor_at(p, mods);
         let drag = !matches!(self.interact, Interact::None);
         if focused && (c == Cursor::Cross || drag) && self.crosshair_at(p) { Cursor::Hidden } else { c }

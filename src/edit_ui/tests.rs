@@ -180,6 +180,42 @@ fn typed_text_is_unsaved_and_saved() {
     assert!(w.e.canvas.objects().iter().any(|o| matches!(o, Obj::Text { text, .. } if text == "hi")));
 }
 
+/// The pencil's circle in the Edit window: the stroke's width at the zoom,
+/// in place of the pointer; it follows a plain move, and is not there over
+/// the toolbar, with another tool, while panning or under a dialog.
+#[test]
+fn the_pen_tip_follows_the_pointer_at_any_zoom() {
+    use crate::wind::{Cursor, Driver};
+    let (_r, mut w) = window("pentip", page(400, 300), Vec::new(), DARK, 1.0);
+    let pen = w.e.canvas.button("pencil").expect("the Pencil tool");
+    let on_bar = Pt::new(pen.x + pen.w / 2.0, pen.y + pen.h / 2.0);
+    click(&mut w, on_bar);
+    assert_eq!(w.cursor(), Cursor::Arrow, "on its button");
+    for _ in 0..2 {
+        let v = w.e.canvas.view;
+        let p = v.to_win(Pt::new(200.0, 150.0));
+        let (x, y) = (p.x as i32, p.y as i32);
+        at(&mut w, Ev::Move { x, y });
+        let still = w.pixels().clone();
+        assert!(w.event(Ev::Move { x: x + 30, y }), "a plain move draws it again");
+        w.render();
+        assert_ne!(w.pixels().as_raw(), still.as_raw());
+        assert_eq!(w.cursor(), Cursor::Hidden);
+        let t = w.e.canvas.pen_tip(Pt::new((x + 30) as f32, y as f32)).expect("the circle");
+        assert_eq!(t.d, 3.0 * v.z, "the pencil is 3 px wide");
+        w.e.canvas.zoom_by(2.0, p);
+    }
+    w.e.canvas.space = true;
+    assert_eq!(w.cursor(), Cursor::Move, "panning");
+    w.e.canvas.space = false;
+    w.e.flow.dialog = Some(Dialog::Unsaved);
+    assert_eq!(w.cursor(), Cursor::Arrow);
+    w.e.flow.dialog = None;
+    assert!(w.event(Ev::Move { x: on_bar.x as i32, y: on_bar.y as i32 }), "it goes");
+    w.render();
+    assert_eq!(w.cursor(), Cursor::Arrow);
+}
+
 /// A middle-button release does not end a left-button drag.
 #[test]
 fn a_middle_release_leaves_a_left_drag_alone() {

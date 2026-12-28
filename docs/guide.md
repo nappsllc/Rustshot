@@ -138,6 +138,11 @@ The tools: select (<kbd>V</kbd>), pencil (<kbd>P</kbd>), line
 magnify (<kbd>Z</kbd>). Hold <kbd>Shift</kbd> while drawing for squares,
 circles and 45° lines.
 
+With the pencil and the marker a circle as wide as the stroke, in its
+color, stands in for the pointer, so you see the size before you draw; it
+grows and shrinks with the size (the mouse wheel in the overlay). Over an
+object, a handle or the toolbar the usual pointer comes back.
+
 Annotations stay editable until the capture is finished. With any tool,
 point at an object: the pointer turns into the move cursor and a faint
 outline shows what a press picks up. Drag it to move it, click it to

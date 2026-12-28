@@ -4,6 +4,11 @@ Release notes for each version are on the GitHub release page
 (https://github.com/nappsllc/rustshot/releases). Lines here are for the
 next release.
 
+- Pencil and marker: a circle as wide as the stroke, in its color, shows
+  at the pointer instead of the cross, in the overlay and (at any zoom)
+  in the Edit window. It follows the size as you change it. Over an
+  object to pick up, a handle or the toolbar the pointer is as before.
+
 ## 0.6.7
 
 - Updates: users on 0.6.1 or earlier still need to download this

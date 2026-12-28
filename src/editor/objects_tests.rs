@@ -617,6 +617,13 @@ fn render_object_previews() {
         mv(&mut a, 482, 361);
         save(&mut a, &format!("{tn}-object-drag.png"));
         up(&mut a, 482, 361);
+        // The pencil's and the marker's circle in place of the pointer.
+        for (tool, name) in [(Tool::Path, "pencil"), (Tool::Marker, "marker")] {
+            ed(&mut a).obj.sel = vec![];
+            ed(&mut a).tool = Some(tool);
+            mv(&mut a, 420, 620);
+            save(&mut a, &format!("{tn}-{name}-tip.png"));
+        }
         // A drawing tool over an object: its pick-up outline.
         ed(&mut a).obj.sel = vec![];
         ed(&mut a).tool = Some(Tool::Rect);
