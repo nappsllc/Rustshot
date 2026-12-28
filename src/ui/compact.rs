@@ -134,6 +134,8 @@ pub const CSS: f32 = 1.21;
 /// The text "Press shortcut…" cap.
 pub const REC_TEXT: crate::i18n::Key = key!("ui.key.press");
 pub const REC_HINT: crate::i18n::Key = key!("ui.key.esc_cancel");
+/// The button beside it that unbinds the shortcut.
+pub const REC_CLEAR: crate::i18n::Key = key!("settings.file_names.clear");
 
 /// A group label's height in the rail (logical px).
 pub const RAIL_LABEL_H: f32 = 24.0;
@@ -606,19 +608,44 @@ impl Ui<'_> {
         (super::controls::wrap(label, row_w, measure), true)
     }
 
+    /// The "Press shortcut…" cap's width (physical px), with its hint or not.
+    fn rec_w(&self, hint: bool) -> f32 {
+        let hint = if hint { self.text_w(11.0, &REC_HINT) + 4.0 } else { 0.0 };
+        self.px((self.text_w(11.0, &REC_TEXT) + hint + 14.0).max(110.0)).round()
+    }
+
+    /// Clear, beside the recording cap: unbinds the shortcut.
+    fn draw_clear(&mut self, r: FRect, tok: &Tok) {
+        let k = fade(self);
+        let h = self.px(22.0).round();
+        let cy = r.y + r.h / 2.0;
+        let cr = FRect { x: r.x, y: (cy - h / 2.0).round(), w: r.w, h };
+        let hov = self.hovered(r);
+        fill(self, cr, 5.0, tok.key_bg.fade(k));
+        ring(self, cr, 5.0, tok.acrg.fade(if hov { k } else { 0.4 * k }));
+        let tx = cr.x + (cr.w - self.px(self.text_w(11.0, &REC_CLEAR))) / 2.0;
+        self.text_at(11.0, &REC_CLEAR, tx, cy, tok.key_tx.fade(k), true);
+    }
+
     fn draw_caps(&mut self, r: FRect, caps: &[Cap], rec: bool, tok: &Tok) -> Vec<FRect> {
         let k = fade(self);
         let h = self.px(22.0).round();
         let cy = r.y + r.h / 2.0;
         let y = (cy - h / 2.0).round();
         if rec {
-            let w = self.px((self.text_w(11.0, &REC_TEXT) + self.text_w(11.0, &REC_HINT) + 18.0).max(110.0)).round();
+            // (Its hint goes where the row has no room for it, see `key_row`.)
+            let w = self.rec_w(true);
+            let hint = r.w >= w;
+            let w = if hint { w } else { self.rec_w(false).min(r.w) };
             let cr = FRect { x: r.x1() - w, y, w, h };
             fill(self, cr, 5.0, tok.acbg.fade(k));
             ring(self, cr, 5.0, tok.acrg.fade(k));
             let x = cr.x + self.px(7.0);
-            let w = self.text_at(11.0, &REC_TEXT, x, cy, tok.acfg.fade(k), false);
-            self.text_at(11.0, &REC_HINT, x + w + self.px(4.0), cy, tok.acfg.fade(0.6 * k), false);
+            let text = if hint { REC_TEXT.get().to_string() } else { self.fit_text(11.0, &REC_TEXT, w / self.k - 14.0) };
+            let w = self.text_at(11.0, &text, x, cy, tok.acfg.fade(k), false);
+            if hint {
+                self.text_at(11.0, &REC_HINT, x + w + self.px(4.0), cy, tok.acfg.fade(0.6 * k), false);
+            }
             return vec![cr];
         }
         let ws: Vec<f32> = caps.iter().map(|c| self.px((self.text_w(11.0, &c.text) + 14.0).max(22.0)).round()).collect();
@@ -679,7 +706,8 @@ impl Ui<'_> {
     /// A key-binding row (`h` tall, the board's `.krow`): `label` left,
     /// the slots' caps right. One slot: a click anywhere on the row
     /// records; several: a click on a cap records that one (the label
-    /// then names it: `names[i]`). `split` draws one cap per key. Returns
+    /// then names it: `names[i]`). A shortcut being recorded over one it
+    /// has: Clear beside the cap unbinds it, as Backspace does. `split` draws one cap per key. Returns
     /// the slot whose chord changed. A label longer than the room left of
     /// the caps wraps there (the row grows), or, with less than 80 px
     /// left, goes on lines of its own above the caps.
@@ -710,6 +738,7 @@ impl Ui<'_> {
         // Each slot's caps as one group; groups 4 apart.
         let gap = self.px(4.0).round();
         let mut right = inner.x1();
+        let mut clear = None;
         let mut areas = vec![FRect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }; slots.len()];
         for i in (0..slots.len()).rev() {
             // While one slot records, it alone shows (its name is in the label).
@@ -718,7 +747,18 @@ impl Ui<'_> {
                 continue;
             }
             let width = if rec == Some(i) {
-                self.px((self.text_w(11.0, &REC_TEXT) + self.text_w(11.0, &REC_HINT) + 18.0).max(110.0)).round()
+                // The hint only where the whole label still fits; then the
+                // label is cut (below), never the button.
+                let label_w = if above { 0.0 } else { self.px(self.text_w(size, label) + 12.0) };
+                let w = if slots[i].chord.is_some() { self.px(self.text_w(11.0, &REC_CLEAR) + 14.0).round() } else { 0.0 };
+                let clear_w = if w > 0.0 { w + gap } else { 0.0 };
+                let rec_w = self.rec_w(label_w + self.rec_w(true) + clear_w <= inner.w);
+                // (A long translation in a slim column: some of the label stays.)
+                let rec_w = rec_w.min(inner.w - clear_w - self.px(36.0));
+                if w > 0.0 {
+                    clear = Some((i, FRect { x: right - rec_w - gap - w, y: band.y, w, h: band.h }));
+                }
+                rec_w
             } else {
                 let ws: f32 = caps[i].iter().map(|c| self.px((self.text_w(11.0, &c.text) + 14.0).max(22.0)).round()).sum();
                 ws + gap * (caps[i].len().saturating_sub(1)) as f32
@@ -731,7 +771,11 @@ impl Ui<'_> {
             self.last_alloc = if slots.len() == 1 { r } else { areas[i] };
             let focused = self.focusable(ids[i]);
             let hit = if slots.len() == 1 { r } else { areas[i] };
-            if self.pressed_in(hit) {
+            if clear.is_some_and(|(c, cr)| c == i && self.pressed_in(cr)) {
+                *slots[i].chord = None;
+                self.focus.recording = None;
+                changed = Some(i);
+            } else if self.pressed_in(hit) {
                 self.focus.set(Some(ids[i]), false);
                 self.focus.recording = Some(ids[i]);
             } else if self.input.pressed.is_some() && self.focus.recording == Some(ids[i]) {
@@ -752,6 +796,12 @@ impl Ui<'_> {
                 let ly = if above || lines.len() > 1 { r.y + self.px(5.0 + LINE / 2.0) } else { cy };
                 self.text_at(size, &name, inner.x, ly, tok.tx.fade(k), false);
             }
+            // Recording: on one line, cut to the room the cap and Clear leave.
+            (Some(i), _) if !above => {
+                let end = clear.map_or(areas[i].x, |(_, cr)| cr.x);
+                let label = self.fit_text(size, label, ((end - inner.x) / self.k - 6.0).max(0.0));
+                self.text_at(size, &label, inner.x, cy, tok.tx.fade(k), false);
+            }
             _ => {
                 // The lines centred on the row, or from its top above the caps.
                 let top = if above { r.y + self.px(5.0) } else { r.y + (r.h - self.px(n * LINE)) / 2.0 };
@@ -759,6 +809,19 @@ impl Ui<'_> {
                     self.text_at(size, l, inner.x, top + self.px(LINE / 2.0 + j as f32 * LINE), tok.tx.fade(k), false);
                 }
             }
+        }
+        // (Not on the frame that starts or ends the recording: the caps
+        // are laid out for the state before it.)
+        #[cfg(test)]
+        for s in slots.iter() {
+            self.focus.rects.remove(&id_of(&format!("{}_clear", s.id)));
+        }
+        if let Some((i, cr)) = clear
+            && rec == Some(i)
+        {
+            self.draw_clear(cr, tok);
+            #[cfg(test)]
+            self.focus.rects.insert(id_of(&format!("{}_clear", slots[i].id)), cr);
         }
         for i in 0..slots.len() {
             let a = areas[i];

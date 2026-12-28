@@ -14,6 +14,9 @@ next release.
   it, Ctrl+click selects it. (Before, it was the other way round.) The
   select tool (V) and no tool pick objects up as before. A click with
   the callout tool on a callout still types in it.
+- Settings › Shortcuts: click a shortcut and a Clear button shows beside
+  "Press shortcut…"; it removes the shortcut, as Backspace does. While a
+  shortcut is recorded its label no longer runs under the box.
 
 ## 0.6.7
 
