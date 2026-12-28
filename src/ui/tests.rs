@@ -849,6 +849,23 @@ fn key_capture_records_and_backspace_clears() {
     assert!(changed && !out.escape && c == Chord::parse("Esc"));
 }
 
+/// Windows sends a window only the release of Print Screen: it records
+/// there. Elsewhere, and for every other key, a release is no key.
+#[test]
+fn print_screen_records_on_its_release() {
+    let mut h = Harness::new();
+    let mut c = None;
+    let up = |vk, mods| Ev::Key { vk, up: true, repeat: false, mods };
+    kc(&mut h, &mut c);
+    h.click(60, 36);
+    kc(&mut h, &mut c);
+    h.ev(up(0x4B, NONE));
+    assert!(!kc(&mut h, &mut c) && h.focus.busy(), "K's release is no key");
+    h.ev(up(key::PRINTSCREEN, CTRL));
+    assert_eq!(kc(&mut h, &mut c), cfg!(windows));
+    assert_eq!(c, if cfg!(windows) { Chord::parse("Ctrl+PrintScreen") } else { None });
+}
+
 #[test]
 fn key_capture_tab_and_click_away_stop_recording() {
     let mut h = Harness::new();

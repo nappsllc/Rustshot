@@ -560,6 +560,11 @@ fn question(ui: &mut Ui, s: &Settings, m: &Modal) -> Option<Click> {
             vec![("q_hide", tr!("settings.q.turn_off"), Click::HideTray), ("q_setup", tr!("settings.q.set_up"), Click::ScreenclipSetup), ("q_cancel", tr!("common.cancel"), Click::KeepTray)],
         ),
         Modal::HideTray => ("info", text_for_tray, vec![("q_hide", tr!("settings.q.turn_off"), Click::HideTray), ("q_cancel", tr!("common.cancel"), Click::KeepTray)]),
+        Modal::FreePrintScreen => (
+            "info",
+            tr!("settings.q.print_screen").into(),
+            vec![("q_free", tr!("settings.q.turn_off"), Click::FreePrintScreen), ("q_cancel", tr!("common.cancel"), Click::Back)],
+        ),
         Modal::TrayOffNotice => (
             "info",
             TRAY_OFF_NOTICE.get().into(),
@@ -581,7 +586,7 @@ fn question(ui: &mut Ui, s: &Settings, m: &Modal) -> Option<Click> {
         ),
         Modal::Reset(_) => ("alert", RESET.get().into(), vec![("q_replace", tr!("settings.q.replace"), Click::Replace), ("q_cancel", tr!("common.cancel"), Click::Back)]),
     };
-    let icon_color = if matches!(m, Modal::Rewrite { .. } | Modal::HideTray | Modal::TrayOffNotice) { ui.theme.accent_fg } else { ui.theme.error };
+    let icon_color = if matches!(m, Modal::Rewrite { .. } | Modal::HideTray | Modal::TrayOffNotice | Modal::FreePrintScreen) { ui.theme.accent_fg } else { ui.theme.error };
     // A hotkey note or an error (notes join it) grows to the window, a
     // little wider for the summary's one-line rows; the rest are short.
     let (min_w, max_text_h, fit_lines) = match m {
@@ -1182,7 +1187,9 @@ fn global_rows(ui: &mut Ui, s: &mut Settings, tok: &Tok, slots: &[usize]) {
         let err = s.global_err(slot);
         let chord = s.form.global_mut(slot);
         let mut slots = [Slot { id: format!("global{slot}"), chord, err }];
-        ui.key_row(label.get(), &[], &mut slots, true, h, tok);
+        if ui.key_row(label.get(), &[], &mut slots, true, h, tok).is_some() {
+            s.ask_print_screen(slot);
+        }
         if let Some(m) = msg {
             note_line_h(ui, tok, &m, true, Some(8.0), note_h);
         }

@@ -226,6 +226,120 @@ fn conflicts_and_global_notes() {
     assert!(f.global_note(2).unwrap().contains("Quit Rustshot"));
 }
 
+/// Print Screen as a hotkey while Windows keeps the key for the Snipping
+/// Tool: the row says what works instead. Not with a modifier, nor with
+/// Windows' setting off, nor once Windows opens Rustshot.
+#[test]
+fn print_screen_kept_by_windows_is_noted() {
+    let mut s = Settings::new(Config::default(), None, PathBuf::from("config.toml"));
+    s.form.capture = Chord::parse("PrintScreen");
+    assert_eq!(s.global_message(0), None);
+    s.snip_key = true;
+    let note = s.global_message(0).unwrap();
+    assert!(note.contains("Snipping Tool") && note.contains("Capture"), "{note}");
+    assert!(!s.global_err(0), "not in use: a note only");
+    // The setting turned off in Windows and back here: gone.
+    s.read_snip_key = || false;
+    assert!(s.refocused() && !s.refocused());
+    assert_eq!(s.global_message(0), None);
+    s.snip_key = true;
+    s.handler = Handler::Ours;
+    assert_eq!(s.global_message(0), None);
+    s.handler = Handler::None;
+    s.form.capture = Chord::parse("Ctrl+PrintScreen");
+    assert_eq!(s.global_message(0), None);
+}
+
+thread_local! {
+    /// What the fake Windows setting was asked (`true`: turn it off).
+    static SNIP_SET: std::cell::RefCell<Vec<bool>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Print Screen recorded while Windows keeps it: the question. Turn off
+/// changes Windows only on Apply, and only while a hotkey still is Print
+/// Screen; Cancel leaves Windows alone and the note stays. Once no hotkey
+/// uses the key the setting is put back.
+#[test]
+fn print_screen_setting_is_changed_only_on_yes_and_save() {
+    let dir = std::env::temp_dir().join(format!("rs-print-screen-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("config.toml");
+    let open = || {
+        let mut s = settings_at(&path);
+        s.set_snip_key = Some(|free| {
+            SNIP_SET.with(|v| v.borrow_mut().push(free));
+            Ok(())
+        });
+        s.snip_key = true;
+        s
+    };
+    let asked = || SNIP_SET.with(|v| std::mem::take(&mut *v.borrow_mut()));
+    let ps = Chord::parse("PrintScreen");
+    // Another key: nothing to ask.
+    let mut s = open();
+    s.ask_print_screen(0);
+    assert_eq!(s.modal, None);
+    // Cancel: saved without touching Windows.
+    s.form.capture = ps;
+    s.ask_print_screen(0);
+    assert_eq!(s.modal, Some(Modal::FreePrintScreen));
+    s.on(Click::Escape);
+    assert!(s.modal.is_none() && s.global_message(0).is_some());
+    s.on(Click::Apply);
+    assert!(asked().is_empty() && s.loaded.capture_hotkey == "PrintScreen");
+    // Yes: nothing until Apply, then once.
+    s.ask_print_screen(0);
+    s.on(Click::Enter);
+    assert!(s.modal.is_none() && s.global_message(0).is_none() && s.dirty());
+    assert!(asked().is_empty());
+    s.on(Click::Apply);
+    assert_eq!(asked(), [true]);
+    assert!(!s.dirty());
+    // Another setting saved: no more changes.
+    s.form.copy_after = !s.form.copy_after;
+    s.on(Click::Apply);
+    assert!(asked().is_empty());
+    // Yes, then another key: Windows is not turned off (put back, if ever).
+    let mut s = open();
+    s.ask_print_screen(0);
+    s.on(Click::FreePrintScreen);
+    s.form.capture = Chord::parse("Ctrl+PrintScreen");
+    s.on(Click::Apply);
+    assert_eq!(asked(), [false]);
+    // Not offered (the Store build): the note only.
+    let mut s = open();
+    s.set_snip_key = None;
+    s.form.capture = ps;
+    s.ask_print_screen(0);
+    assert!(s.modal.is_none() && s.global_message(0).is_some());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The Print Screen note is one whole line in English and the
+/// `RUSTSHOT_FIT_LANGS` catalogs (longer pseudo-languages are cut)
+/// (RUSTSHOT_PREVIEW_DIR: `print-screen-note-<lang>.png`).
+#[test]
+fn print_screen_note_fits() {
+    for lang in preview::langs().into_iter().filter(|l| !l.starts_with("qps")) {
+        crate::i18n::with_lang(lang, || {
+            let mut s = sample();
+            s.section = KEYS_GLOBAL;
+            s.form.capture = Chord::parse("PrintScreen");
+            s.snip_key = true;
+            s.handler = Handler::None;
+            let mut focus = FocusState::default();
+            preview::take_problems();
+            let (img, _) = render(&mut s, &DARK, 2.0, &Input::default(), &mut focus);
+            preview::save(&format!("print-screen-note-{lang}.png"), &img);
+            let problems = preview::take_problems();
+            assert!(problems.is_empty(), "{lang}: {problems:#?}");
+            // (A cut line ends in "…", drawn first right to left.)
+            let cut: Vec<String> = preview::drawn_texts().into_iter().map(|t| t.0).filter(|t| t.contains('…')).collect();
+            assert!(cut.is_empty(), "{lang}: {cut:?}");
+        });
+    }
+}
+
 /// Reset to defaults puts every overlay key and global hotkey back.
 #[test]
 fn reset_to_defaults_covers_globals_too() {
@@ -244,6 +358,8 @@ fn settings_at(path: &Path) -> Settings {
     s.set_autostart = |_| Err(crate::autostart::Refusal::Failed("not in tests".into()));
     s.set_screenclip = |_| Err("not in tests".into());
     s.read_handler = || Handler::None;
+    s.read_snip_key = || false;
+    s.set_snip_key = None;
     s
 }
 
@@ -1845,6 +1961,7 @@ fn dialogs_fit_in_long_languages() {
             Modal::Hotkeys { text: "Win+Shift+S is used by another app.".into(), field: None },
             Modal::HideTray,
             Modal::TrayOffNotice,
+            Modal::FreePrintScreen,
             Modal::Broken("line 3: expected key = value".into()),
             Modal::Reset("line 3".into()),
             Modal::Guide { broken: true, dont_show: false },

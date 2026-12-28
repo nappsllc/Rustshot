@@ -835,6 +835,15 @@ screen, a recording starts video mode, and a delay waits that long.
   off and Rustshot not the chosen app, the line reads *Set up Win+Shift+S —
   otherwise Rustshot can't be opened by a shortcut*, even while the option
   is off; clicking it turns the option on and opens the message.
+- <kbd>Print Screen</kbd> can also be a Rustshot hotkey (*Settings ›
+  Shortcuts › Global*), but only with *Use the Print screen key to open
+  screen capture* off in Windows (*Settings › Accessibility ›
+  Keyboard*). While it is on, as it is by default in Windows 11, Windows
+  keeps the key for the Snipping Tool even though the hotkey registers;
+  a note under the shortcut says so. Choosing the key there asks whether
+  to turn the setting off (done on Apply); Rustshot puts it back when no
+  shortcut uses the key any more, and so does the uninstaller. The
+  Microsoft Store build cannot change it and shows the note only.
 - To undo it, turn the option off (or run `rustshot register-screenclip
   off`); uninstalling does the same.
 

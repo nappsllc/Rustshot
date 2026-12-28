@@ -488,6 +488,60 @@ pub mod reg {
         }
     }
 
+    const SNIP_KEY: (&str, &str) = (r"Control Panel\Keyboard", "PrintScreenKeyForSnippingEnabled");
+    /// Its value from before Rustshot turned it off (`installer.nsi` reads
+    /// it too).
+    const SNIP_KEPT: (&str, &str) = (r"Software\Rustshot", "PrintScreenKeyForSnippingWas");
+
+    fn get_dword((key, name): (&str, &str)) -> Option<u32> {
+        let (mut val, mut len) = (0u32, size_of::<u32>() as u32);
+        let r = unsafe {
+            RegGetValueW(HKEY_CURRENT_USER, &HSTRING::from(key), &HSTRING::from(name), RRF_RT_REG_DWORD, None, Some((&raw mut val).cast()), Some(&raw mut len))
+        };
+        (r == ERROR_SUCCESS).then_some(val)
+    }
+
+    /// Write a number, or remove the value.
+    fn set_dword((key, name): (&str, &str), v: Option<u32>) -> Result<(), String> {
+        let Some(v) = v else { return delete_value(key, name) };
+        let r = unsafe {
+            RegSetKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(key), &HSTRING::from(name), REG_DWORD.0, Some((&raw const v).cast()), size_of::<u32>() as u32)
+        };
+        if r != ERROR_SUCCESS { Err(err("writing", key, r)) } else { Ok(()) }
+    }
+
+    /// Windows' "Use the Print screen key to open screen capture" (`None`:
+    /// never set).
+    pub fn snip_key_value() -> Option<u32> {
+        get_dword(SNIP_KEY)
+    }
+
+    pub fn snip_key_kept() -> Option<u32> {
+        get_dword(SNIP_KEPT)
+    }
+
+    pub fn set_snip_key_kept(v: Option<u32>) -> Result<(), String> {
+        set_dword(SNIP_KEPT, v)
+    }
+
+    /// Write the setting and tell the running programs (without
+    /// waiting for them).
+    pub fn set_snip_key(v: Option<u32>) -> Result<(), String> {
+        use windows::Win32::Foundation::{LPARAM, WPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::{HWND_BROADCAST, SendNotifyMessageW, WM_SETTINGCHANGE};
+        set_dword(SNIP_KEY, v)?;
+        unsafe {
+            let _ = SendNotifyMessageW(HWND_BROADCAST, WM_SETTINGCHANGE, WPARAM(0), LPARAM(0));
+        }
+        Ok(())
+    }
+
+    /// The Windows build number (0: unknown).
+    pub fn os_build() -> u32 {
+        let key = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
+        get_in(HKEY_LOCAL_MACHINE, key, Some("CurrentBuildNumber"), RRF_RT_REG_SZ).and_then(|b| b.trim().parse().ok()).unwrap_or(0)
+    }
+
     fn exists_in(root: HKEY, key: &str) -> bool {
         let mut h = HKEY::default();
         let r = unsafe { RegOpenKeyExW(root, &HSTRING::from(key), None, KEY_READ, &mut h) };
@@ -680,6 +734,88 @@ pub mod reg {
     }
 }
 
+/// The first Windows 11 build that gives Print Screen to the Snipping
+/// Tool while the user never touched the setting.
+const SNIP_KEY_BUILD: u32 = 22621;
+
+/// Print Screen belongs to Windows' screen capture: Settings >
+/// Accessibility > Keyboard > "Use the Print screen key to open screen
+/// capture" (`value`; `None`: never set, on by default in Windows 11).
+/// `RegisterHotKey` still succeeds for the key then, but the hotkey never
+/// fires.
+pub fn snip_key_on(value: Option<u32>, build: u32) -> bool {
+    value.map_or(build >= SNIP_KEY_BUILD, |v| v != 0)
+}
+
+/// [`snip_key_on`] on this computer (read only; false off Windows).
+pub fn windows_keeps_print_screen() -> bool {
+    #[cfg(windows)]
+    {
+        snip_key_on(reg::snip_key_value(), reg::os_build())
+    }
+    #[cfg(not(windows))]
+    false
+}
+
+/// Rustshot may offer to turn that setting off: not in the Store build,
+/// whose registry writes Windows never sees.
+pub fn can_free_print_screen() -> bool {
+    available() && !packaged()
+}
+
+/// What to do with the setting (`now`: its value; `kept`: the value from
+/// before Rustshot turned it off, [`SNIP_WAS_UNSET`] when it had none).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SnipPlan {
+    /// The value to write (`Some(None)`: remove it; `None`: leave it).
+    pub write: Option<Option<u32>>,
+    /// The value to keep from now on (`None`: nothing).
+    pub keep: Option<u32>,
+}
+
+/// The kept value of a setting that was never set.
+pub const SNIP_WAS_UNSET: u32 = 2;
+
+/// Turn the setting off (`free`), keeping what it was, or put back what
+/// it was. A setting changed in Windows since is the user's: left alone.
+pub fn snip_plan(free: bool, now: Option<u32>, kept: Option<u32>) -> SnipPlan {
+    match (free, now, kept) {
+        (true, Some(0), kept) => SnipPlan { write: None, keep: kept },
+        (true, now, _) => SnipPlan { write: Some(Some(0)), keep: Some(now.unwrap_or(SNIP_WAS_UNSET)) },
+        (false, Some(0), Some(was)) => SnipPlan { write: Some((was != SNIP_WAS_UNSET).then_some(was)), keep: None },
+        (false, ..) => SnipPlan { write: None, keep: None },
+    }
+}
+
+/// Turn Windows' Print Screen setting off for this user (`free`; only
+/// once the user said yes), or put back what Rustshot turned off (nothing
+/// otherwise). The uninstaller puts it back too (`installer.nsi`).
+pub fn free_print_screen(free: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        if !can_free_print_screen() {
+            return if free { Err("not in the Store build".into()) } else { Ok(()) };
+        }
+        let kept = reg::snip_key_kept();
+        let plan = snip_plan(free, reg::snip_key_value(), kept);
+        // Kept before the write, dropped after it.
+        if plan.keep != kept && plan.keep.is_some() {
+            reg::set_snip_key_kept(plan.keep)?;
+        }
+        if let Some(v) = plan.write {
+            reg::set_snip_key(v)?;
+        }
+        if plan.keep != kept && plan.keep.is_none() {
+            reg::set_snip_key_kept(None)?;
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        if free { Err("only on Windows".into()) } else { Ok(()) }
+    }
+}
+
 /// Win+Shift+S can open Rustshot here: Windows (the installer and
 /// portable builds register, the Store build's manifest declares it).
 pub fn available() -> bool {
@@ -826,6 +962,34 @@ pub fn repoint_on_start() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Windows' Print Screen setting: as set, else on from Windows 11.
+    #[test]
+    fn print_screen_setting() {
+        assert!(snip_key_on(Some(1), 19045) && snip_key_on(None, 26100));
+        assert!(!snip_key_on(Some(0), 26100) && !snip_key_on(None, 19045) && !snip_key_on(None, 0));
+        #[cfg(windows)]
+        assert!(reg::os_build() > 9000);
+    }
+
+    /// Turned off and put back: the user's own value returns, and a
+    /// setting the user changed since is left alone.
+    #[test]
+    fn print_screen_setting_is_put_back() {
+        let p = |write, keep| SnipPlan { write, keep };
+        // Off, from on and from never set.
+        assert_eq!(snip_plan(true, Some(1), None), p(Some(Some(0)), Some(1)));
+        assert_eq!(snip_plan(true, None, None), p(Some(Some(0)), Some(SNIP_WAS_UNSET)));
+        // Off already: by the user (nothing to put back) or by Rustshot.
+        assert_eq!(snip_plan(true, Some(0), None), p(None, None));
+        assert_eq!(snip_plan(true, Some(0), Some(1)), p(None, Some(1)));
+        // Back.
+        assert_eq!(snip_plan(false, Some(0), Some(1)), p(Some(Some(1)), None));
+        assert_eq!(snip_plan(false, Some(0), Some(SNIP_WAS_UNSET)), p(Some(None), None));
+        // Never Rustshot's, or turned on again in Windows.
+        assert_eq!(snip_plan(false, Some(0), None), p(None, None));
+        assert_eq!(snip_plan(false, Some(1), Some(1)), p(None, None));
+    }
 
     fn req(mode: Mode, delay_s: u32) -> Request {
         Request { mode: Some(mode), delay_s }
