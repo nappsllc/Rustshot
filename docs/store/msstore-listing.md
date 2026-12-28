@@ -153,8 +153,8 @@ build, which the Store updates.)
 • From 0.6.5: when several shortcuts are already used by another app, Settings shows one short summary that always fits; Settings › About is simpler.
 • From 0.6.4: windows that hide themselves from screenshots (password managers, some secure apps) are marked with a "Hidden from screenshots" placeholder; one shortcut per row in Settings.
 • From 0.6.3: sharper small icons; the mouse wheel resizes tools about 12% a notch; clearer window titles that match Rustshot's theme.
-• From 0.6.2: the tray icon is the blue Rustshot app icon; Pixelate, Blur, Magnify and the other tools pick up the arrow, box or text under the pointer.
-• From 0.6.0: Rustshot is open source under the Apache License 2.0; hover over an arrow, box or text with a drawing tool to pick it up and move it.
+• From 0.6.2: the tray icon is the blue Rustshot app icon.
+• From 0.6.0: Rustshot is open source under the Apache License 2.0.
 • From 0.5: 35 interface languages, scrolling capture (Shift+S), QR codes (Q), a screen ruler (U), click and keystroke overlays and trimming for recordings.
 ```
 

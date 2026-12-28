@@ -140,15 +140,18 @@ circles and 45° lines.
 
 With the pencil and the marker a circle as wide as the stroke, in its
 color, stands in for the pointer, so you see the size before you draw; it
-grows and shrinks with the size (the mouse wheel in the overlay). Over an
-object, a handle or the toolbar the usual pointer comes back.
+grows and shrinks with the size (the mouse wheel in the overlay). Over a
+handle, the toolbar or, with <kbd>Ctrl</kbd> held, an object the usual
+pointer comes back.
 
-Annotations stay editable until the capture is finished. With any tool,
-point at an object: the pointer turns into the move cursor and a faint
-outline shows what a press picks up. Drag it to move it, click it to
-select it; hold <kbd>Ctrl</kbd> while you start a stroke to draw over an
-object instead. Pixelate, blur, invert, spotlight, magnify and the ruler
-act on what is under them, so they always draw. A dragged object snaps
+Annotations stay editable until the capture is finished. With the
+select tool (<kbd>V</kbd>), or with no tool, point at an object: the
+pointer turns into the move cursor and a faint outline shows what a press
+picks up. Drag it to move it, click it to select it. A drawing tool
+draws over objects; hold <kbd>Ctrl</kbd> and it picks them up the same way
+(<kbd>Ctrl</kbd>+drag moves, <kbd>Ctrl</kbd>+click selects), without
+switching tools. A click (no drag) with the callout tool on a callout
+types in that one. A dragged object snaps
 to other objects' edges and the selection's center within 6 px (hold
 <kbd>Alt</kbd> to drag without snapping). Resize a selected one by its square handles,
 re-aim a line's or arrow's ends, a callout's tail or the magnifier's source

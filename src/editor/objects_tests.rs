@@ -624,9 +624,9 @@ fn render_object_previews() {
             mv(&mut a, 420, 620);
             save(&mut a, &format!("{tn}-{name}-tip.png"));
         }
-        // A drawing tool over an object: its pick-up outline.
+        // The select tool over an object: its pick-up outline.
         ed(&mut a).obj.sel = vec![];
-        ed(&mut a).tool = Some(Tool::Rect);
+        ed(&mut a).tool = Some(Tool::Select);
         mv(&mut a, 600, 362);
         assert_eq!(ed(&mut a).obj.hover, Some(0));
         save(&mut a, &format!("{tn}-object-hover.png"));

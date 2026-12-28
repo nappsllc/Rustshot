@@ -6,8 +6,14 @@ next release.
 
 - Pencil and marker: a circle as wide as the stroke, in its color, shows
   at the pointer instead of the cross, in the overlay and (at any zoom)
-  in the Edit window. It follows the size as you change it. Over an
-  object to pick up, a handle or the toolbar the pointer is as before.
+  in the Edit window. It follows the size as you change it. Over a
+  handle, the toolbar or an object to pick up (Ctrl held) the pointer is
+  as before.
+- Drawing tools draw over an arrow, box or text instead of picking it
+  up. Hold Ctrl to pick one up without switching tools: Ctrl+drag moves
+  it, Ctrl+click selects it. (Before, it was the other way round.) The
+  select tool (V) and no tool pick objects up as before. A click with
+  the callout tool on a callout still types in it.
 
 ## 0.6.7
 

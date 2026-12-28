@@ -1,6 +1,7 @@
 //! The cursor per region (chrome, objects, handles, the tool) and picking
-//! objects up with the drawing tools: hover outline, drag moves (snapping,
-//! one undo step), click selects, Ctrl draws over.
+//! objects up with the select tool or none: hover outline, drag moves
+//! (snapping, one undo step), click selects. A drawing tool draws over
+//! them, and picks them up while Ctrl is held.
 
 use super::super::tests::{edit_of, preview_app};
 use super::super::*;
@@ -79,15 +80,12 @@ const ON: (i32, i32) = (350, 301);
 fn cursor_per_region_with_a_drawing_tool() {
     let mut a = with(Some(SEL), vec![rect(300.0, 300.0, 200.0, 100.0)], Some(Tool::Rect));
     let e = ed(&mut a);
-    // The object: the move cursor and the pick-up; empty canvas: the tool's cross.
-    assert_eq!(at(e, 350.0, 301.0), Cursor::Move);
-    assert_eq!(e.under(Pt::new(350.0, 301.0), NONE), Under::Grab(0));
-    assert_eq!(e.hover_obj(Pt::new(350.0, 301.0), NONE), Some(0));
+    // An object or empty canvas: the tool's cross.
+    assert_eq!(at(e, 350.0, 301.0), Cursor::Cross);
+    assert_eq!(e.under(Pt::new(350.0, 301.0), NONE), Under::Cursor(Cursor::Cross));
+    assert_eq!(e.hover_obj(Pt::new(350.0, 301.0), NONE), None);
     assert_eq!(at(e, 1000.0, 600.0), Cursor::Cross);
     assert_eq!(at(e, 400.0, 350.0), Cursor::Cross, "inside a hollow rect: no hit");
-    // Ctrl draws over it.
-    assert_eq!(e.cursor_at(Pt::new(350.0, 301.0), CTRL), Cursor::Cross);
-    assert_eq!(e.hover_obj(Pt::new(350.0, 301.0), CTRL), None);
     // The chrome: the toolbar (every button) is the arrow.
     let tb = e.toolbar.clone().expect("toolbar");
     assert_eq!(e.cursor_at(mid(tb.bar), NONE), Cursor::Arrow);
@@ -107,7 +105,7 @@ fn cursor_per_region_with_a_drawing_tool() {
 }
 
 #[test]
-fn every_tool_picks_up_and_ctrl_draws_over() {
+fn drawing_tools_pick_up_only_with_ctrl() {
     let all = [
         Tool::Path, Tool::Line, Tool::Arrow, Tool::Rect, Tool::Ellipse, Tool::Marker, Tool::Text, Tool::Counter,
         Tool::Pixelate, Tool::Invert, Tool::Callout, Tool::Spotlight, Tool::Magnify, Tool::Blur, Tool::Ruler,
@@ -115,9 +113,12 @@ fn every_tool_picks_up_and_ctrl_draws_over() {
     for t in all {
         let mut a = with(Some(SEL), vec![rect(300.0, 300.0, 200.0, 100.0)], Some(t));
         let e = ed(&mut a);
-        assert_eq!(at(e, 350.0, 301.0), Cursor::Move, "{t:?}");
-        assert_eq!(e.hover_obj(Pt::new(350.0, 301.0), NONE), Some(0), "{t:?}");
-        assert_eq!(e.grab_at(Pt::new(350.0, 301.0), CTRL), None, "{t:?} with Ctrl");
+        assert_eq!(e.grab_at(Pt::new(350.0, 301.0), NONE), None, "{t:?}");
+        assert_ne!(at(e, 350.0, 301.0), Cursor::Move, "{t:?}");
+        assert_eq!(e.hover_obj(Pt::new(350.0, 301.0), NONE), None, "{t:?}");
+        assert_eq!(e.cursor_at(Pt::new(350.0, 301.0), CTRL), Cursor::Move, "{t:?} with Ctrl");
+        assert_eq!(e.hover_obj(Pt::new(350.0, 301.0), CTRL), Some(0), "{t:?} with Ctrl");
+        assert_eq!(e.grab_at(Pt::new(1000.0, 600.0), CTRL), None, "{t:?}: empty canvas");
     }
 }
 
@@ -135,7 +136,6 @@ fn cursor_with_no_tool_and_the_select_tool() {
     e.tool = Some(Tool::Select);
     assert_eq!(at(e, 350.0, 301.0), Cursor::Move);
     assert_eq!(at(e, 1000.0, 600.0), Cursor::Arrow);
-    assert_eq!(e.cursor_at(Pt::new(350.0, 301.0), CTRL), Cursor::Move, "Ctrl changes nothing for the select tool");
 }
 
 #[test]
@@ -160,11 +160,11 @@ fn chrome_with_nothing_selected_and_the_color_ring() {
 
 #[test]
 fn selected_object_handles_and_mini_toolbar() {
-    let mut a = with(Some(SEL), vec![rect(300.0, 300.0, 200.0, 100.0)], Some(Tool::Arrow));
+    let mut a = with(Some(SEL), vec![rect(300.0, 300.0, 200.0, 100.0)], Some(Tool::Select));
     click(&mut a, ON.0, ON.1);
     assert_eq!(ed(&mut a).obj.sel, vec![0], "a click selects it");
-    assert_eq!(ed(&mut a).objects.len(), 1, "nothing drawn");
-    assert_eq!(ed(&mut a).tool, Some(Tool::Arrow), "the tool stays");
+    // (Selected with a drawing tool on, as a callout just placed is.)
+    ed(&mut a).tool = Some(Tool::Arrow);
     ed(&mut a).prepare(None, ON, Instant::now());
     let e = ed(&mut a);
     // The SE handle: on the frame 6 px out.
@@ -181,8 +181,8 @@ fn selected_object_handles_and_mini_toolbar() {
 }
 
 #[test]
-fn drawing_tool_drag_moves_an_object_in_one_undo_step() {
-    let mut a = with(Some(SEL), vec![rect(300.0, 300.0, 200.0, 100.0)], Some(Tool::Rect));
+fn a_drag_moves_an_object_in_one_undo_step() {
+    let mut a = with(Some(SEL), vec![rect(300.0, 300.0, 200.0, 100.0)], Some(Tool::Select));
     let hi = ed(&mut a).hi;
     {
         let _m = hold(ALT); // no snapping
@@ -193,14 +193,14 @@ fn drawing_tool_drag_moves_an_object_in_one_undo_step() {
     assert_eq!(crate::objects::edit::sel_box(&e.objects[0], None).unwrap(), FRect { x: 337.0, y: 320.0, w: 200.0, h: 100.0 });
     assert_eq!(e.hi, hi + 1, "one undo step");
     assert_eq!(e.obj.sel, vec![0]);
-    assert_eq!(e.tool, Some(Tool::Rect));
+    assert_eq!(e.tool, Some(Tool::Select));
     a.on_event(Ev::Key { vk: 'Z' as u32, up: false, repeat: false, mods: CTRL });
     assert_eq!(crate::objects::edit::sel_box(&ed(&mut a).objects[0], None).unwrap(), FRect { x: 300.0, y: 300.0, w: 200.0, h: 100.0 });
 }
 
 #[test]
-fn drawing_tool_moves_snap_like_the_select_tool() {
-    let mut a = with(Some(SEL), vec![rect(300.0, 300.0, 200.0, 100.0), rect(700.0, 520.0, 100.0, 100.0)], Some(Tool::Line));
+fn moves_snap_to_other_objects() {
+    let mut a = with(Some(SEL), vec![rect(300.0, 300.0, 200.0, 100.0), rect(700.0, 520.0, 100.0, 100.0)], Some(Tool::Select));
     down(&mut a, 720, 521);
     mv(&mut a, 730, 400);
     mv(&mut a, 740, 305);
@@ -212,30 +212,49 @@ fn drawing_tool_moves_snap_like_the_select_tool() {
 }
 
 #[test]
-fn ctrl_draws_over_and_the_exceptions_always_draw() {
-    let mut a = with(Some(SEL), vec![rect(300.0, 300.0, 200.0, 100.0)], Some(Tool::Rect));
-    {
-        let _m = hold(CTRL);
-        drag(&mut a, ON, (450, 380));
-    }
-    assert_eq!(ed(&mut a).objects.len(), 2, "Ctrl: a new rect over it");
-    assert_eq!(crate::objects::edit::sel_box(&ed(&mut a).objects[0], None).unwrap().x, 300.0, "the first did not move");
-    // Ctrl + click with a drawing tool no longer selects.
-    {
-        let _m = hold(CTRL);
-        click(&mut a, ON.0, ON.1);
-    }
-    assert!(ed(&mut a).obj.sel.is_empty());
-    for t in [Tool::Pixelate, Tool::Blur, Tool::Spotlight] {
+fn drawing_tools_draw_over_an_object() {
+    for t in [Tool::Path, Tool::Marker, Tool::Rect, Tool::Arrow, Tool::Pixelate, Tool::Blur, Tool::Spotlight] {
         let mut a = with(Some(SEL), vec![rect(300.0, 300.0, 200.0, 100.0)], Some(t));
-        drag(&mut a, ON, (450, 380));
-        assert_eq!(ed(&mut a).objects.len(), 1, "{t:?} moves the object");
+        // Drawn twice: over the rect, then from the new object's own edge.
+        for n in [2, 3] {
+            drag(&mut a, ON, (450, 380));
+            assert_eq!(ed(&mut a).objects.len(), n, "{t:?}");
+        }
+        let e = ed(&mut a);
+        assert_eq!(crate::objects::edit::sel_box(&e.objects[0], None).unwrap(), FRect { x: 300.0, y: 300.0, w: 200.0, h: 100.0 }, "not moved");
+        assert!(e.obj.sel.is_empty());
+    }
+}
+
+/// Ctrl held with a drawing tool: a drag moves the object (one undo step),
+/// a click selects it, the tool stays; on empty canvas it still draws.
+#[test]
+fn ctrl_picks_up_without_switching_tools() {
+    for t in [Tool::Path, Tool::Marker, Tool::Rect, Tool::Arrow, Tool::Text, Tool::Callout, Tool::Blur, Tool::Ruler] {
+        let mut a = with(Some(SEL), vec![rect(300.0, 300.0, 200.0, 100.0)], Some(t));
+        let hi = ed(&mut a).hi;
+        {
+            let _m = hold(Mods { alt: true, ..CTRL }); // no snapping
+            drag(&mut a, ON, (ON.0 + 37, ON.1 + 20));
+        }
+        let e = ed(&mut a);
+        assert_eq!(e.objects.len(), 1, "{t:?}: moved, nothing drawn");
+        assert_eq!(crate::objects::edit::sel_box(&e.objects[0], None).unwrap(), FRect { x: 337.0, y: 320.0, w: 200.0, h: 100.0 });
+        assert_eq!((e.hi, e.tool), (hi + 1, Some(t)));
+        e.obj.sel.clear();
         {
             let _m = hold(CTRL);
-            drag(&mut a, ON, (450, 380));
+            click(&mut a, ON.0 + 37, ON.1 + 20);
         }
-        assert_eq!(ed(&mut a).objects.len(), 2, "{t:?} with Ctrl draws on the object");
+        let e = ed(&mut a);
+        assert_eq!((e.obj.sel.clone(), e.objects.len(), e.tool), (vec![0], 1, Some(t)), "{t:?}: selected");
     }
+    let mut a = with(Some(SEL), vec![rect(300.0, 300.0, 200.0, 100.0)], Some(Tool::Path));
+    {
+        let _m = hold(CTRL);
+        drag(&mut a, (800, 500), (900, 600));
+    }
+    assert_eq!(ed(&mut a).objects.len(), 2, "empty canvas: drawn");
 }
 
 #[test]
@@ -254,8 +273,8 @@ fn no_tool_moves_objects_before_the_selection() {
 }
 
 #[test]
-fn hover_outline_follows_the_pointer_and_ctrl() {
-    let mut a = with(Some(SEL), vec![rect(300.0, 300.0, 200.0, 100.0)], Some(Tool::Ellipse));
+fn hover_outline_follows_the_pointer() {
+    let mut a = with(Some(SEL), vec![rect(300.0, 300.0, 200.0, 100.0)], Some(Tool::Select));
     mv(&mut a, ON.0, ON.1);
     assert_eq!(ed(&mut a).obj.hover, Some(0));
     ed(&mut a).prepare(None, ON, Instant::now());
@@ -264,10 +283,16 @@ fn hover_outline_follows_the_pointer_and_ctrl() {
     assert!(u.boxes.is_empty() && u.square.is_empty(), "no selection chrome");
     let f = u.hover[0];
     assert!(f.x < 300.0 && f.y < 300.0 && f.x1() > 500.0, "{f:?}");
-    // Ctrl down: it goes; up: back.
-    a.on_event(Ev::Key { vk: VK_CONTROL, up: false, repeat: false, mods: CTRL });
+    // A drawing tool: none, but while Ctrl is down.
+    ed(&mut a).tool = Some(Tool::Ellipse);
+    mv(&mut a, ON.0 + 1, ON.1);
     assert_eq!(ed(&mut a).obj.hover, None);
+    a.on_event(Ev::Key { vk: VK_CONTROL, up: false, repeat: false, mods: CTRL });
+    assert_eq!(ed(&mut a).obj.hover, Some(0));
     a.on_event(Ev::Key { vk: VK_CONTROL, up: true, repeat: false, mods: NONE });
+    assert_eq!(ed(&mut a).obj.hover, None);
+    ed(&mut a).tool = Some(Tool::Select);
+    mv(&mut a, ON.0, ON.1);
     assert_eq!(ed(&mut a).obj.hover, Some(0));
     // Off it: gone.
     mv(&mut a, 1000, 600);
@@ -277,7 +302,7 @@ fn hover_outline_follows_the_pointer_and_ctrl() {
 }
 
 #[test]
-fn callout_tool_click_types_and_drag_moves() {
+fn callout_tool_click_types_and_drag_draws() {
     let mut a = with(Some(SEL), Vec::new(), Some(Tool::Callout));
     drag(&mut a, (400, 300), (600, 400));
     a.on_event(Ev::Char('h' as u16));
@@ -286,31 +311,32 @@ fn callout_tool_click_types_and_drag_moves() {
     assert_eq!(ed(&mut a).objects.len(), 1);
     let b = crate::objects::edit::sel_box(&ed(&mut a).objects[0], None).unwrap();
     let c = (b.x as i32 + 20, b.y as i32 + 20);
-    {
-        let _m = hold(ALT);
-        drag(&mut a, c, (c.0 + 30, c.1));
-    }
-    let b2 = crate::objects::edit::sel_box(&ed(&mut a).objects[0], None).unwrap();
-    assert_eq!(b2.x, b.x + 30.0, "moved");
-    assert!(ed(&mut a).obj.cedit.is_none());
-    click(&mut a, c.0 + 30, c.1);
-    assert!(ed(&mut a).obj.cedit.is_some(), "a click types in it");
+    let key = |a: &mut App| a.on_event(Ev::Key { vk: crate::wind::key::ESCAPE, up: false, repeat: false, mods: NONE });
+    click(&mut a, c.0, c.1);
+    assert_eq!(ed(&mut a).obj.cedit.as_ref().map(|c| c.idx), Some(0), "a click types in it");
     assert_eq!(ed(&mut a).objects.len(), 1);
+    key(&mut a);
+    ed(&mut a).obj.sel.clear();
+    // A drag from it draws another, the first stays put.
+    drag(&mut a, c, (c.0 + 200, c.1 + 150));
+    assert_eq!(ed(&mut a).objects.len(), 2, "drawn");
+    assert_eq!(crate::objects::edit::sel_box(&ed(&mut a).objects[0], None).unwrap(), b, "not moved");
 }
 
 fn pix(x: f32, y: f32, w: f32, h: f32) -> Obj {
     Obj::Pixelate { r: FRect { x, y, w, h }, cell: 12.0 }
 }
 
-/// A Pixelate region just drawn (the tool still on): a press on another
-/// object picks that one up, beside the region and under it alike.
+/// Pixelate regions just drawn: the select tool picks another object up,
+/// beside a region and under it alike.
 #[test]
-fn region_tool_picks_up_another_object_after_drawing() {
+fn select_tool_picks_up_an_object_under_a_region() {
     let mut a = with(Some(SEL), vec![rect(300.0, 300.0, 200.0, 100.0)], Some(Tool::Pixelate));
     // A region beside the rect, then one over it (both drawn on empty space).
     drag(&mut a, (800, 300), (1000, 500));
     drag(&mut a, (260, 250), (560, 460));
     assert_eq!(ed(&mut a).objects.len(), 3, "two regions drawn");
+    ed(&mut a).tool = Some(Tool::Select);
     let e = ed(&mut a);
     // The rect's outline, under the second region: the rect.
     assert_eq!(e.under(Pt::new(ON.0 as f32, ON.1 as f32), NONE), Under::Grab(0));
@@ -426,7 +452,7 @@ fn edit_window_crop_frame_with_a_drawing_tool() {
 
 /// The Edit window: the same rule through its canvas (window points):
 /// outside the canvas (the status bar, the side list) the arrow, an
-/// object with a drawing tool the move cursor, Ctrl the cross.
+/// object with a drawing tool the cross, the select tool the move cursor.
 #[test]
 fn edit_window_cursor_per_region() {
     let img = PixBuf::from_pixel(400, 300, [200, 210, 220, 255]);
@@ -435,15 +461,15 @@ fn edit_window_cursor_per_region() {
     c.set_rects(area, FRect { x: 0.0, y: 0.0, w: 1200.0, h: 40.0 }, FRect { x: 0.0, y: 0.0, w: 1200.0, h: 800.0 }, 1.0);
     c.key('R' as u32, false, false, NONE);
     let on = c.view.to_win(Pt::new(150.0, 101.0));
-    assert_eq!(c.cursor(on), Cursor::Move);
+    assert_eq!(c.cursor(on), Cursor::Cross);
     assert_eq!(c.cursor(c.view.to_win(Pt::new(175.0, 140.0))), Cursor::Cross, "inside the hollow rect");
     assert_eq!(c.cursor(Pt::new(600.0, 790.0)), Cursor::Arrow, "below the canvas");
+    c.key('B' as u32, false, false, NONE);
+    assert_eq!(c.cursor(on), Cursor::Cross, "the blur tool draws too");
     {
         let _m = hold(CTRL);
-        assert_eq!(c.cursor(on), Cursor::Cross);
+        assert_eq!(c.cursor(on), Cursor::Move, "Ctrl picks up");
     }
-    c.key('B' as u32, false, false, NONE);
-    assert_eq!(c.cursor(on), Cursor::Move, "the blur tool picks up too");
     c.key('V' as u32, false, false, NONE);
     assert_eq!(c.cursor(on), Cursor::Move);
 }
@@ -504,7 +530,7 @@ fn pointer_with_the_ruler() {
     let mut a = with(Some(SEL), vec![rect(300.0, 300.0, 200.0, 100.0)], Some(Tool::Ruler));
     let e = ed(&mut a);
     assert_eq!(ptr(e, 1000.0, 600.0), Cursor::Hidden);
-    assert_eq!(ptr(e, 350.0, 301.0), Cursor::Move, "the ruler picks objects up");
+    assert_eq!(ptr(e, 350.0, 301.0), Cursor::Hidden, "over an object too");
     let tb = e.toolbar.clone().expect("toolbar");
     assert!(e.crosshair_at(mid(tb.bar)));
     assert_eq!(e.pointer_at(mid(tb.bar), NONE, true), Cursor::Arrow);
@@ -598,8 +624,11 @@ fn pen_tip_replaces_the_pointer_where_a_press_draws() {
         assert_eq!(tip(e, 1000.0, 600.0).map(|t| (t.c, t.d)), Some((Pt::new(1000.0, 600.0), e.mem.size(t))), "{t:?}");
         assert_eq!(ptr(e, 1000.0, 600.0), Cursor::Hidden);
         assert_eq!(e.pointer_at(Pt::new(1000.0, 600.0), NONE, false), Cursor::Cross, "no focus: the pointer");
-        // An object to pick up and the region's handles: their cursors.
-        assert_eq!((tip(e, 350.0, 301.0), ptr(e, 350.0, 301.0)), (None, Cursor::Move));
+        // Over an object too, unless Ctrl picks it up: then its cursor.
+        let on = Pt::new(350.0, 301.0);
+        assert!(e.tip_at(on, NONE).is_some());
+        assert_eq!((e.tip_at(on, CTRL), e.pointer_at(on, CTRL, true)), (None, Cursor::Move));
+        // The region's handles.
         assert_eq!((tip(e, SEL.x, SEL.y), ptr(e, SEL.x, SEL.y)), (None, Cursor::SizeNWSE));
         // The toolbar, and off the capture.
         let bar = mid(e.toolbar.as_ref().expect("toolbar").bar);

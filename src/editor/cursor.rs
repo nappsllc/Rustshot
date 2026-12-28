@@ -26,8 +26,9 @@
 //! stroke is drawn at the pointer instead ([`Edit::tip_at`]), and the
 //! system pointer hidden the same way.
 //!
-//! Objects are picked up with the select tool, with no tool and with every
-//! drawing tool; Ctrl held draws over them instead.
+//! Objects are picked up with the select tool and with no tool; a drawing
+//! tool draws, over an object too, unless Ctrl is held: then it picks up
+//! the object as well (on empty canvas Ctrl is the tool's own).
 
 use super::*;
 
@@ -44,10 +45,8 @@ impl Edit {
     /// The object a press at `p` picks up instead of drawing (the topmost
     /// one hit), see the module docs.
     pub(super) fn grab_at(&self, p: Pt, mods: Mods) -> Option<usize> {
-        match self.tool {
-            Some(Tool::Select) => {}
-            _ if mods.ctrl => return None,
-            _ => {}
+        if self.tool.is_some_and(|t| t != Tool::Select) && !mods.ctrl {
+            return None;
         }
         self.obj_at(p)
     }

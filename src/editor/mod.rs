@@ -3801,6 +3801,12 @@ fn end_interaction(edit: &mut Edit) {
             edit.draft = None;
             edit.stroke_pts.clear();
         }
+        // A click of the callout tool on a bubble types in that one.
+        Interact::Drawing { start } if let Some(i) = edit.callout_clicked(start) => {
+            edit.draft = None;
+            edit.stroke_pts.clear();
+            edit.begin_callout_edit(i, Some(start), false);
+        }
         Interact::Drawing { .. } => {
             if edit.draft_is_valid() {
                 let d = edit.draft.take().expect("draft exists");
