@@ -742,6 +742,12 @@ unsafe fn common(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM, drv: &mut dyn Dri
                 request(hwnd, drv);
                 LRESULT(0)
             }
+            // Print Screen, claimed ([`claim_print_screen`]): a key press.
+            WM_HOTKEY => {
+                drv.on_event(Ev::Key { vk: (lp.0 >> 16) as u32 & 0xFFFF, up: false, repeat: false, mods: Mods::current() });
+                request(hwnd, drv);
+                LRESULT(0)
+            }
             WM_CHAR => {
                 drv.on_event(Ev::Char(wp.0 as u16));
                 request(hwnd, drv);
@@ -1304,6 +1310,22 @@ pub fn raise(hwnd: HWND) {
             let _ = ShowWindow(hwnd, SW_RESTORE);
         }
         let _ = SetForegroundWindow(hwnd);
+    }
+}
+
+/// Send Print Screen to `hwnd` (as a key press) instead of the Snipping
+/// Tool while `on`: Windows lets the foreground app's hotkey override its
+/// own for this key (`RegisterHotKey`'s documentation). On the window's
+/// thread only. Fails quietly when another app holds the key.
+pub fn claim_print_screen(hwnd: HWND, on: bool) {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey};
+    const ID: i32 = 1;
+    unsafe {
+        if on {
+            let _ = RegisterHotKey(Some(hwnd), ID, MOD_NOREPEAT, crate::wind::key::PRINTSCREEN);
+        } else {
+            let _ = UnregisterHotKey(Some(hwnd), ID);
+        }
     }
 }
 
@@ -2629,6 +2651,64 @@ mod tests {
     #[link(name = "user32")]
     unsafe extern "system" {
         fn PrintWindow(hwnd: HWND, hdc: windows::Win32::Graphics::Gdi::HDC, flags: u32) -> i32;
+    }
+
+    /// Print Screen pressed while a window claimed it
+    /// ([`claim_print_screen`]) comes to that window as a press, whatever
+    /// Windows' Snipping Tool setting is. (Sends the real key: run it on a
+    /// desktop nobody uses.)
+    #[test]
+    #[ignore = "live display access: presses Print Screen"]
+    fn live_print_screen_reaches_the_window_that_claimed_it() {
+        use std::time::{Duration, Instant};
+        use windows::Win32::UI::Input::KeyboardAndMouse::*;
+        struct D {
+            hwnd: HWND,
+            sent: Option<Instant>,
+            keys: Vec<(u32, bool)>,
+        }
+        impl Driver for D {
+            fn on_create(&mut self, hwnd: HWND) {
+                self.hwnd = hwnd;
+            }
+            fn on_event(&mut self, ev: Ev) -> bool {
+                match ev {
+                    Ev::Key { vk, up, .. } => self.keys.push((vk, up)),
+                    Ev::Timer => match self.sent {
+                        None => {
+                            raise(self.hwnd);
+                            claim_print_screen(self.hwnd, true);
+                            let key = |flags| INPUT {
+                                r#type: INPUT_KEYBOARD,
+                                Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VK_SNAPSHOT, dwFlags: KEYEVENTF_EXTENDEDKEY | flags, ..Default::default() } },
+                            };
+                            let n = unsafe { SendInput(&[key(KEYBD_EVENT_FLAGS(0)), key(KEYEVENTF_KEYUP)], size_of::<INPUT>() as i32) };
+                            assert_eq!(n, 2, "SendInput");
+                            self.sent = Some(Instant::now());
+                        }
+                        // (A moment more for the release.)
+                        Some(t) if t.elapsed() > Duration::from_secs(if self.keys.is_empty() { 5 } else { 1 }) => {
+                            claim_print_screen(self.hwnd, false);
+                            close(self.hwnd);
+                        }
+                        Some(_) => {}
+                    },
+                    _ => {}
+                }
+                false
+            }
+            fn frame(&mut self) -> Option<&mut PixBuf> {
+                None
+            }
+            fn cursor(&self) -> Cursor {
+                Cursor::Arrow
+            }
+        }
+        let mut d = D { hwnd: HWND::default(), sent: None, keys: Vec::new() };
+        let spec = WindowSpec { title: "rustshot print screen".into(), w: 200, h: 150, resizable: false, min: (0, 0), controls: Controls::MinClose };
+        run_window(spec, &mut d).expect("window loop");
+        eprintln!("Windows keeps Print Screen: {}; the window got {:x?}", crate::screenclip_win::windows_keeps_print_screen(), d.keys);
+        assert!(d.keys.contains(&(crate::wind::key::PRINTSCREEN, false)), "{:x?}", d.keys);
     }
 
     #[link(name = "ntdll")]

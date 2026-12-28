@@ -430,7 +430,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p "$RUNNER_TEMP/test-logs"
-          cargo test --bin rustshot -- --ignored --skip manual_ --test-threads=1 --nocapture             live_monitor_capture live_desktop_capture live_window_lifecycle             interactive_window_renders_rect window_smoke present_colors_round_trip             live_icon_added_and_removed live_clipboard_roundtrip             2>&1 | tee "$RUNNER_TEMP/test-logs/live-desktop.log"
+          cargo test --bin rustshot -- --ignored --skip manual_ --test-threads=1 --nocapture             live_monitor_capture live_desktop_capture live_window_lifecycle             interactive_window_renders_rect window_smoke present_colors_round_trip             live_icon_added_and_removed live_clipboard_roundtrip live_print_screen             2>&1 | tee "$RUNNER_TEMP/test-logs/live-desktop.log"
       # Screen recording on the real desktop: a test window recorded to MP4
       # (Media Foundation) and GIF, the GDI fallback, WASAPI loopback (each
       # skips with a "SKIP:" line, turned into a warning, when the runner has

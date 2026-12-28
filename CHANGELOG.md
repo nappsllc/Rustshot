@@ -8,8 +8,11 @@ next release.
 
 - Windows: the shortcut boxes in Settings record Print Screen (pressing
   it did nothing: Windows tells a window only of its release). While
-  Windows keeps the key for the Snipping Tool, a note under the shortcut
-  says so and where to change it.
+  Windows keeps the key for the Snipping Tool, Rustshot asks whether to
+  turn that Windows setting off (on Apply; it is put back when no
+  shortcut uses the key any more, and by the uninstaller). Without it, a
+  note under the shortcut says why the key does not reach Rustshot. The
+  Microsoft Store build shows the note only.
 
 ## 0.6.7
 

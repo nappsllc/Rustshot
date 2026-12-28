@@ -840,7 +840,10 @@ screen, a recording starts video mode, and a delay waits that long.
   screen capture* off in Windows (*Settings › Accessibility ›
   Keyboard*). While it is on, as it is by default in Windows 11, Windows
   keeps the key for the Snipping Tool even though the hotkey registers;
-  a note under the shortcut says so.
+  a note under the shortcut says so. Choosing the key there asks whether
+  to turn the setting off (done on Apply); Rustshot puts it back when no
+  shortcut uses the key any more, and so does the uninstaller. The
+  Microsoft Store build cannot change it and shows the note only.
 - To undo it, turn the option off (or run `rustshot register-screenclip
   off`); uninstalling does the same.
 

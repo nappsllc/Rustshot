@@ -231,6 +231,15 @@ fn publish(f: &[Failure]) {
     *OUTSTANDING.lock().unwrap_or_else(|e| e.into_inner()) = f.to_vec();
 }
 
+/// The next reload registers every hotkey again, changed or not.
+static AGAIN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Have the next reload register every hotkey again: Windows gave Print
+/// Screen up, which a hotkey registered before does not notice.
+pub fn register_again() {
+    AGAIN.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
 /// How long `reload` waits for a registration thread's result.
 #[cfg(not(target_os = "macos"))]
 const RESULT_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
@@ -771,7 +780,13 @@ impl Hotkeys {
                 self.specs = held(&self.specs, ok);
             }
             let old = self.specs.clone();
-            let (now, failures) = plan_reload(&old, &want, |s| self.restart(s));
+            let again = AGAIN.swap(false, std::sync::atomic::Ordering::SeqCst);
+            let (now, failures) = if again && want == old {
+                let first = self.restart(&want);
+                settle(&old, &want, first, |s| self.restart(s))
+            } else {
+                plan_reload(&old, &want, |s| self.restart(s))
+            };
             publish(&failures);
             self.specs = now;
             untold(&mut self.told, &failures)

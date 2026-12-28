@@ -188,6 +188,22 @@ Section "-un.Main"
   ; the Capabilities, goes below).
   ExecWait '"$INSTDIR\${PRODUCT_EXE}" register-screenclip off'
   DeleteRegKey HKCU "Software\Classes\Rustshot.ScreenClip"
+  ; Windows' "Use the Print screen key to open screen capture" as it was
+  ; before Rustshot turned it off (screenclip_win::free_print_screen; 2: it
+  ; had no value), unless the user changed it since.
+  ClearErrors
+  ReadRegDWORD $0 HKCU "Software\${PRODUCT_NAME}" "PrintScreenKeyForSnippingWas"
+  ${IfNot} ${Errors}
+    ReadRegDWORD $1 HKCU "Control Panel\Keyboard" "PrintScreenKeyForSnippingEnabled"
+    ${IfNot} ${Errors}
+    ${AndIf} $1 = 0
+      ${If} $0 = 2
+        DeleteRegValue HKCU "Control Panel\Keyboard" "PrintScreenKeyForSnippingEnabled"
+      ${Else}
+        WriteRegDWORD HKCU "Control Panel\Keyboard" "PrintScreenKeyForSnippingEnabled" $0
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
   Delete "$INSTDIR\${PRODUCT_EXE}"
   Delete "$INSTDIR\${PRODUCT_EXE}.old"
   Delete "$INSTDIR\uninstall.exe"

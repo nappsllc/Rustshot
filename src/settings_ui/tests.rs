@@ -250,6 +250,71 @@ fn print_screen_kept_by_windows_is_noted() {
     assert_eq!(s.global_message(0), None);
 }
 
+thread_local! {
+    /// What the fake Windows setting was asked (`true`: turn it off).
+    static SNIP_SET: std::cell::RefCell<Vec<bool>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Print Screen recorded while Windows keeps it: the question. Turn off
+/// changes Windows only on Apply, and only while a hotkey still is Print
+/// Screen; Cancel leaves Windows alone and the note stays. Once no hotkey
+/// uses the key the setting is put back.
+#[test]
+fn print_screen_setting_is_changed_only_on_yes_and_save() {
+    let dir = std::env::temp_dir().join(format!("rs-print-screen-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("config.toml");
+    let open = || {
+        let mut s = settings_at(&path);
+        s.set_snip_key = Some(|free| {
+            SNIP_SET.with(|v| v.borrow_mut().push(free));
+            Ok(())
+        });
+        s.snip_key = true;
+        s
+    };
+    let asked = || SNIP_SET.with(|v| std::mem::take(&mut *v.borrow_mut()));
+    let ps = Chord::parse("PrintScreen");
+    // Another key: nothing to ask.
+    let mut s = open();
+    s.ask_print_screen(0);
+    assert_eq!(s.modal, None);
+    // Cancel: saved without touching Windows.
+    s.form.capture = ps;
+    s.ask_print_screen(0);
+    assert_eq!(s.modal, Some(Modal::FreePrintScreen));
+    s.on(Click::Escape);
+    assert!(s.modal.is_none() && s.global_message(0).is_some());
+    s.on(Click::Apply);
+    assert!(asked().is_empty() && s.loaded.capture_hotkey == "PrintScreen");
+    // Yes: nothing until Apply, then once.
+    s.ask_print_screen(0);
+    s.on(Click::Enter);
+    assert!(s.modal.is_none() && s.global_message(0).is_none() && s.dirty());
+    assert!(asked().is_empty());
+    s.on(Click::Apply);
+    assert_eq!(asked(), [true]);
+    assert!(!s.dirty());
+    // Another setting saved: no more changes.
+    s.form.copy_after = !s.form.copy_after;
+    s.on(Click::Apply);
+    assert!(asked().is_empty());
+    // Yes, then another key: Windows is not turned off (put back, if ever).
+    let mut s = open();
+    s.ask_print_screen(0);
+    s.on(Click::FreePrintScreen);
+    s.form.capture = Chord::parse("Ctrl+PrintScreen");
+    s.on(Click::Apply);
+    assert_eq!(asked(), [false]);
+    // Not offered (the Store build): the note only.
+    let mut s = open();
+    s.set_snip_key = None;
+    s.form.capture = ps;
+    s.ask_print_screen(0);
+    assert!(s.modal.is_none() && s.global_message(0).is_some());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The Print Screen note is one whole line in English and the
 /// `RUSTSHOT_FIT_LANGS` catalogs (longer pseudo-languages are cut)
 /// (RUSTSHOT_PREVIEW_DIR: `print-screen-note-<lang>.png`).
@@ -294,6 +359,7 @@ fn settings_at(path: &Path) -> Settings {
     s.set_screenclip = |_| Err("not in tests".into());
     s.read_handler = || Handler::None;
     s.read_snip_key = || false;
+    s.set_snip_key = None;
     s
 }
 
@@ -1895,6 +1961,7 @@ fn dialogs_fit_in_long_languages() {
             Modal::Hotkeys { text: "Win+Shift+S is used by another app.".into(), field: None },
             Modal::HideTray,
             Modal::TrayOffNotice,
+            Modal::FreePrintScreen,
             Modal::Broken("line 3: expected key = value".into()),
             Modal::Reset("line 3".into()),
             Modal::Guide { broken: true, dont_show: false },

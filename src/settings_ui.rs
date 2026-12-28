@@ -784,6 +784,11 @@ impl Form {
     }
 }
 
+/// Print Screen without a modifier (the key Windows' setting is about).
+fn is_print_screen(c: Option<Chord>) -> bool {
+    c.is_some_and(|c| c.vk == wind::key::PRINTSCREEN && !(c.ctrl || c.alt || c.shift || c.meta))
+}
+
 #[cfg(windows)]
 const BARE_NOTE: Key = key!("settings.key.bare_win");
 #[cfg(target_os = "macos")]
@@ -901,6 +906,9 @@ enum Modal {
     /// ([`crate::screenclip_win::GUIDE_TITLE`]); `broken`: the choice
     /// names an app that is gone; `dont_show`: "Don't show again" ticked.
     Guide { broken: bool, dont_show: bool },
+    /// Print Screen was just chosen while Windows keeps it: turn that
+    /// Windows setting off? (Done when saved.)
+    FreePrintScreen,
 }
 
 /// What the user did this frame.
@@ -924,6 +932,8 @@ pub enum Click {
     /// starts) and "OK" (the window closes).
     ShowTrayAgain,
     NoticeOk,
+    /// [`Modal::FreePrintScreen`]'s "Turn off".
+    FreePrintScreen,
     Browse,
     OpenConfig,
     Restore,
@@ -1066,6 +1076,10 @@ pub struct Settings {
     /// ([`crate::screenclip_win::windows_keeps_print_screen`]).
     snip_key: bool,
     read_snip_key: fn() -> bool,
+    /// The user said yes to [`Modal::FreePrintScreen`]; done when saved.
+    free_snip_key: bool,
+    /// [`crate::screenclip_win::free_print_screen`]; `None`: not offered.
+    set_snip_key: Option<fn(bool) -> Result<(), String>>,
 }
 
 /// How long the toast shows.
@@ -1109,6 +1123,8 @@ impl Settings {
             read_handler: crate::screenclip_win::handler,
             snip_key: false,
             read_snip_key: crate::screenclip_win::windows_keeps_print_screen,
+            free_snip_key: false,
+            set_snip_key: crate::screenclip_win::can_free_print_screen().then_some(crate::screenclip_win::free_print_screen as fn(bool) -> Result<(), String>),
         }
     }
 
@@ -1502,13 +1518,46 @@ impl Settings {
     }
 
     /// Hotkey `slot` is Print Screen alone, but Windows opens another app
-    /// with it: the hotkey registers and never fires, so say what works.
-    /// (Nothing when Windows opens Rustshot: the key works then.)
+    /// with it: the hotkey registers and never fires. (Not when Windows
+    /// opens Rustshot: the key works then; nor once saving turns the
+    /// setting off.)
+    fn print_screen_kept(&self, slot: usize) -> bool {
+        is_print_screen(self.form.global(slot)) && self.snip_key && !self.free_snip_key && self.handler != Handler::Ours
+    }
+
+    /// The note for it: where to change that.
     fn print_screen_note(&self, slot: usize) -> Option<String> {
-        let c = self.form.global(slot)?;
-        let bare = c.vk == wind::key::PRINTSCREEN && !(c.ctrl || c.alt || c.shift || c.meta);
-        (bare && self.snip_key && self.handler != Handler::Ours)
-            .then(|| tr!("settings.key.print_screen", section = tr!("settings.section.capture")))
+        self.print_screen_kept(slot).then(|| tr!("settings.key.print_screen", section = tr!("settings.section.capture")))
+    }
+
+    /// Hotkey `slot` was just recorded: when it is Print Screen and
+    /// Windows keeps that key, offer to turn the Windows setting off.
+    pub fn ask_print_screen(&mut self, slot: usize) {
+        if self.modal.is_none() && self.set_snip_key.is_some() && self.print_screen_kept(slot) {
+            self.modal = Some(Modal::FreePrintScreen);
+        }
+    }
+
+    /// Some global hotkey is Print Screen alone.
+    fn uses_print_screen(&self) -> bool {
+        (0..hotkey::SLOTS).any(|i| is_print_screen(self.form.global(i)))
+    }
+
+    /// After a save: turn Windows' Print Screen setting off when the user
+    /// said yes and a hotkey needs it; put it back once none does.
+    fn save_print_screen(&mut self) -> Result<(), String> {
+        let used = self.uses_print_screen();
+        let free = std::mem::take(&mut self.free_snip_key) && used;
+        let Some(set) = self.set_snip_key else { return Ok(()) };
+        if !free && used {
+            return Ok(());
+        }
+        let r = set(free);
+        if free && r.is_ok() {
+            hotkey::register_again();
+        }
+        self.snip_key = (self.read_snip_key)();
+        r
     }
 
     /// The message under global hotkey `slot`: a clash with another
@@ -1535,6 +1584,7 @@ impl Settings {
             || !self.form.up.secret.text.is_empty()
             || self.form.autostart != self.autostart
             || self.form.screenclip != self.screenclip
+            || (self.free_snip_key && self.uses_print_screen())
     }
 
     /// The file has content a rewrite would drop and nobody said yes yet.
@@ -1560,6 +1610,7 @@ impl Settings {
             (Click::Enter, Some(Modal::Rewrite { .. })) => Click::Save,
             (Click::Enter, Some(Modal::HideTray)) => Click::HideTray,
             (Click::Enter, Some(Modal::TrayOffNotice)) => Click::NoticeOk,
+            (Click::Enter, Some(Modal::FreePrintScreen)) => Click::FreePrintScreen,
             (Click::Enter, Some(Modal::Error(_) | Modal::Hotkeys { .. })) => Click::Back,
             // Nothing happens to a broken file by a stray Enter.
             (Click::Enter, Some(Modal::Broken(_) | Modal::Reset(_))) => return vec![],
@@ -1617,6 +1668,14 @@ impl Settings {
             Click::NoticeOk => {
                 self.modal = None;
                 vec![Act::Close]
+            }
+            Click::FreePrintScreen => {
+                if self.modal == Some(Modal::FreePrintScreen) {
+                    self.modal = None;
+                    self.free_snip_key = true;
+                }
+                self.show_pending();
+                vec![]
             }
             Click::HideTray | Click::KeepTray => {
                 if matches!(self.modal, Some(Modal::HideTray)) {
@@ -1722,6 +1781,11 @@ impl Settings {
         let mut acts = vec![Act::Saved(Box::new(cfg.clone()))];
         if tray_on && self.no_background {
             acts.push(Act::StartDaemon);
+        }
+        // Before the daemon registers the hotkeys (its reload).
+        if let Err(e) = self.save_print_screen() {
+            self.modal = Some(Modal::Error(tr!("settings.error.print_screen", e)));
+            return acts;
         }
         // Kept on a worker (a locked keyring may ask for its password);
         // OK closes the window once it is kept (`poll_upload`).
@@ -2177,6 +2241,12 @@ struct Window {
     /// How far down the layout is drawn (physical px): the title bar's
     /// strip it leaves clear ([`titlebar`]).
     top: usize,
+    /// The window has the keyboard, and it claimed Print Screen
+    /// ([`wind::claim_print_screen`]).
+    #[cfg(windows)]
+    active: bool,
+    #[cfg(windows)]
+    claimed: bool,
 }
 
 /// The title bar's strip over the window (logical px; macOS: the content
@@ -2211,6 +2281,10 @@ impl Window {
             closing: false,
             sized_for: 0.0,
             reported: None,
+            #[cfg(windows)]
+            active: true,
+            #[cfg(windows)]
+            claimed: false,
         }
     }
 
@@ -2312,6 +2386,16 @@ impl Window {
     }
 
     fn settle(&mut self) {
+        // A shortcut box waits for a key: Print Screen comes here, not to
+        // the Snipping Tool.
+        #[cfg(windows)]
+        {
+            let want = self.active && !self.closing && self.focus.records();
+            if want != self.claimed {
+                self.claimed = want;
+                wind::claim_print_screen(self.hwnd, want);
+            }
+        }
         if self.closing {
             wind::close(self.hwnd);
         }
@@ -2381,6 +2465,10 @@ impl Driver for Window {
         // Right to left: the pointer mirrored, as the frame is; in the
         // layout's coordinates (below the title bar's strip).
         let ev = crate::ui::lift_ev(crate::ui::rtl_ev(ev, self.canvas.width()), self.top as i32);
+        #[cfg(windows)]
+        if let Ev::Focus(on) = ev {
+            self.active = on;
+        }
         match ev {
             Ev::Resize(w, h) => {
                 self.canvas = PixBuf::new(w.max(1), h.max(1));

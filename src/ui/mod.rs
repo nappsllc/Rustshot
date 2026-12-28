@@ -222,6 +222,12 @@ impl FocusState {
         self.recording == Some(id_of(id))
     }
 
+    /// Whether a shortcut box waits for a key.
+    #[cfg(windows)]
+    pub fn records(&self) -> bool {
+        self.recording.is_some()
+    }
+
     /// Whether any dropdown list is open or a shortcut is being recorded
     /// (a dialog should then not treat Esc/Enter as its own).
     #[cfg(test)]
