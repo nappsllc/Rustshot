@@ -100,8 +100,8 @@ impl App {
         }
         let p = Pt::new(self.mouse.0 as f32, self.mouse.1 as f32);
         let Interact::Drawing { start } = edit.interact else {
-            // Ctrl draws over an object: the pick-up outline goes (and
-            // comes back on release).
+            // Ctrl picks up an object with a drawing tool too: its outline
+            // comes (and goes on release).
             let h = edit.hover_obj(p, m);
             let changed = h != edit.obj.hover;
             edit.obj.hover = h;

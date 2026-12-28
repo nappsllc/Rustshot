@@ -5,10 +5,10 @@
 //! plus the draft object and the chrome drawn through offset surfaces.
 //! `dirty_rects` diffs two scenes into the rects whose pixels may differ.
 
-use super::assist::{self, CrossUi, HintUi, MagUi, RingUi};
+use super::assist::{self, CrossUi, HintUi, MagUi, RingUi, PenUi};
 use super::chrome::{self, BarState, ToastKind, Ui};
 use super::toolbar::{self, Act, Toolbar};
-use super::{animating, caret_on, palette_colors, pick_area, text_box_rect, tools, Dimmer, Edit, Interact, Toast, Tool};
+use super::{animating, caret_on, drag_mods, palette_colors, pick_area, text_box_rect, tools, Dimmer, Edit, Interact, Toast, Tool};
 use crate::anim;
 use crate::objects::{CellGrid, FRect, Obj, Pt};
 use crate::pixbuf::PixBuf;
@@ -298,9 +298,11 @@ pub(super) enum El {
     Mag,
     Loupe,
     Ring,
+    /// The pencil's or marker's tip at the pointer.
+    PenTip,
 }
 
-const N_EL: usize = 21;
+const N_EL: usize = 22;
 const ELS: [El; N_EL] = [
     El::Draft,
     El::Ruler,
@@ -323,6 +325,7 @@ const ELS: [El; N_EL] = [
     El::Mag,
     El::Loupe,
     El::Ring,
+    El::PenTip,
 ];
 
 /// Everything one frame paints, resolved at one instant. Two scenes
@@ -356,6 +359,8 @@ pub struct Scene {
     pub mag: Option<MagUi>,
     /// The right-click color ring.
     pub ring: Option<RingUi>,
+    /// The pencil's or marker's tip, standing in for the pointer.
+    pub pen_tip: Option<PenUi>,
     /// The drag's origin at 40 % (the objects as they were).
     pub ghost: Vec<Obj>,
     pub osel: Option<ObjSelUi>,
@@ -399,6 +404,7 @@ impl Scene {
             El::Cross => self.cross == o.cross,
             El::Mag => self.mag == o.mag,
             El::Ring => self.ring == o.ring,
+            El::PenTip => self.pen_tip == o.pen_tip,
         }
     }
 
@@ -874,6 +880,7 @@ impl Edit {
             label.iter().map(|l| chrome::size_label_bounds(&ui, l.sr, l.show_pos, l.area, (l.avoid, l.lead))).collect()
         };
         let (cross, mag, ring) = self.assist_scene(Pt::new(mouse.0 as f32, mouse.1 as f32), s, &label_r);
+        let pen_tip = self.tip_at(Pt::new(mouse.0 as f32, mouse.1 as f32), drag_mods());
         // The eyedropper's loupe follows the pointer, off the toolbar.
         let on_chrome = |p: Pt| self.toolbar.as_ref().is_some_and(|t| t.contains(p));
         let loupe = match (self.pick.as_ref().filter(|p| p.eyedrop), self.loupe) {
@@ -941,6 +948,7 @@ impl Edit {
             cross,
             mag,
             ring,
+            pen_tip,
             bounds: Default::default(),
         };
         sc.bounds = ELS.map(|e| self.el_bounds(&sc, e));
@@ -1012,6 +1020,7 @@ impl Edit {
             El::Cross => sc.cross.as_ref().map_or(Vec::new(), |c| assist::cross_bounds(c, sc.size)),
             El::Mag => sc.mag.as_ref().map_or(Vec::new(), |m| assist::mag_bounds(&ui, m).into_iter().map(px_bounds).collect()),
             El::Ring => sc.ring.as_ref().map_or(Vec::new(), |r| one(assist::ring_bounds(&ui, r))),
+            El::PenTip => sc.pen_tip.as_ref().map_or(Vec::new(), |t| one(assist::pen_tip_bounds(&ui, t))),
         }
     }
 
@@ -1214,6 +1223,11 @@ impl Edit {
             && hits(El::Ring)
         {
             assist::ring(&mut f, &ui, rg);
+        }
+        if let Some(t) = &sc.pen_tip
+            && hits(El::PenTip)
+        {
+            assist::pen_tip(&mut f, &ui, t);
         }
     }
 

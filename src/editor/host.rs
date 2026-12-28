@@ -21,6 +21,7 @@
 //! editor's image-space chrome, mapped through the view.
 
 
+pub use super::assist::PenUi;
 use super::compose::{CaretUi, ObjSelUi, PxRect};
 use super::mini::MiniUi;
 use super::*;
@@ -667,6 +668,20 @@ impl Canvas {
             return Cursor::Arrow;
         }
         self.e.cursor_at(self.view.to_img(p), super::drag_mods())
+    }
+
+    /// The pencil's or marker's tip at window point `p`, as wide as its
+    /// stroke shows at this zoom: it stands in for the pointer there.
+    pub fn pen_tip(&self, p: Pt) -> Option<PenUi> {
+        if self.pan.is_some() || self.space || !self.on_canvas(p) || self.on_bar(p) {
+            return None;
+        }
+        let t = self.e.tip_at(self.view.to_img(p), super::drag_mods())?;
+        Some(PenUi { c: p, d: t.d * self.view.z, ..t })
+    }
+
+    pub fn paint_pen_tip(&self, f: &mut Fb, t: &PenUi) {
+        super::assist::pen_tip(f, &Ui { th: &self.e.th, s: self.k, font: self.e.ui_font }, t);
     }
 
     /// The pointer in image px (the status bar).

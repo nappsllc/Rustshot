@@ -4,7 +4,7 @@
 
 use super::draw::{self, Hit, Lay};
 use super::{Btn, Edit, Msg};
-use crate::editor::host::Request;
+use crate::editor::host::{PenUi, Request};
 use crate::editor::style::ToastKind;
 use crate::keymap::Action;
 use crate::objects::{FRect, Pt};
@@ -52,6 +52,8 @@ pub struct Window {
     dlg_focus: FocusState,
     /// Read QR code is running (off this thread: the window keeps working).
     pub qr_busy: bool,
+    /// The last frame shows the pencil's or marker's tip.
+    tip_drawn: bool,
 }
 
 impl Window {
@@ -74,6 +76,7 @@ impl Window {
             dlg_in: Input::default(),
             dlg_focus: FocusState::default(),
             qr_busy: false,
+            tip_drawn: false,
         }
     }
 
@@ -91,6 +94,15 @@ impl Window {
                 super::image::ImgDialog::Effects(_) => "fx_wm_text",
             });
         }
+    }
+
+    /// The pencil's or marker's tip at the pointer (screen space), where
+    /// the pointer is the canvas's: no dialog, menu or button there.
+    fn pen_tip(&self) -> Option<PenUi> {
+        if self.e.flow.dialog.is_some() || self.e.img_dialog.is_some() || self.e.img_menu || self.hover.is_some() {
+            return None;
+        }
+        self.e.canvas.pen_tip(self.ed(self.mouse))
     }
 
     fn k(&self) -> f32 {
@@ -179,11 +191,16 @@ impl Window {
         let tok = WTok::of(&th);
         let now = Instant::now();
         let (w, _) = self.canvas.dimensions();
+        let tip = self.pen_tip();
+        self.tip_drawn = tip.is_some();
         {
             let mut fb = crate::uifb::Fb::new(self.canvas.as_raw_mut(), w as usize);
             let edge = if tok.dark { tok.bd } else { C4_SHADOW };
             let _dp = crate::perf::span(crate::perf::K::Damage);
             self.e.canvas.paint(&mut fb, tok.cv, edge, now);
+            if let Some(t) = &tip {
+                self.e.canvas.paint_pen_tip(&mut fb, t);
+            }
         }
         let inp = Input::default();
         let mut focus = FocusState::default();
@@ -557,7 +574,8 @@ impl Window {
                 let changed = hov != self.hover;
                 self.hover = hov;
                 let c = if self.e.flow.dialog.is_some() { false } else { self.e.canvas.moved(self.ed(p), self.held && self.press.is_none()) };
-                return c || changed;
+                // The pencil's tip follows the pointer (and goes with it).
+                return c || changed || self.tip_drawn || self.pen_tip().is_some();
             }
             Ev::Up { x, y } => {
                 let p = Pt::new(x as f32, y as f32);
@@ -771,6 +789,9 @@ impl Driver for Window {
     fn cursor(&self) -> Cursor {
         if self.e.flow.dialog.is_some() {
             return Cursor::Arrow;
+        }
+        if self.pen_tip().is_some() {
+            return Cursor::Hidden;
         }
         self.e.canvas.cursor(self.ed(self.mouse))
     }

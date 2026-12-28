@@ -1,9 +1,8 @@
 //! Editing committed objects in the overlay. The select tool (V) picks
 //! the object under a press (Shift toggles it, a drag on empty space is a
-//! marquee); with no tool and with the drawing tools a press on an object
-//! picks it up as well (the move cursor and a faint outline show it on
-//! hover; Ctrl held draws over it instead; the tools acting on what is
-//! under them always draw, see `cursor`). A selection moves by dragging (snapping to other objects' edges
+//! marquee); with no tool, or Ctrl held with a drawing tool, a press on an
+//! object picks it up as well (the move cursor and a faint outline show it
+//! on hover); without Ctrl a drawing tool draws over it. A selection moves by dragging (snapping to other objects' edges
 //! and the image centre within 6 px, Alt: free; a 40 % ghost stays at the
 //! origin), resizes by its square handles, re-aims ends / tails / the
 //! loupe by its round handles, nudges with the arrows (Shift: 10 px), and
@@ -361,7 +360,7 @@ impl Edit {
         };
     }
 
-    /// A press with the select tool (or Ctrl with another): the object
+    /// A press with the select tool (none, or Ctrl with another): the object
     /// under `p` is selected (Shift: toggled) and the selection starts
     /// moving; on empty space a marquee starts (`marquee`: the select
     /// tool). True when the press was taken.
@@ -589,10 +588,11 @@ impl Edit {
                 if was_sel && self.obj.sel.len() > 1 {
                     // A click in a group picks that one.
                     self.obj.sel = vec![hit];
-                } else if (was_sel && self.tool == Some(Tool::Select) || self.tool == Some(Tool::Callout))
+                } else if was_sel
+                    && self.tool == Some(Tool::Select)
                     && matches!(self.objects.get(hit), Some(Obj::Callout { .. }))
                 {
-                    // A click on a bubble (the callout tool: any) types in it.
+                    // A click on a selected bubble types in it.
                     self.begin_callout_edit(hit, Some(start), false);
                 }
             }
@@ -905,6 +905,12 @@ impl Edit {
             return;
         }
         self.commit_edits();
+    }
+
+    /// The bubble a click (no drag) of the callout tool at `p` is on.
+    pub(super) fn callout_clicked(&self, p: Pt) -> Option<usize> {
+        let click = self.tool == Some(Tool::Callout) && self.draft == self.make_draft(Tool::Callout, p, p);
+        self.obj_at(p).filter(|&i| click && matches!(self.objects.get(i), Some(Obj::Callout { .. })))
     }
 
     /// Place callout `o` (a finished drag of the callout tool) and type in it.

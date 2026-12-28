@@ -507,9 +507,9 @@ impl Edit {
                 self.interact = Interact::Resize { handle: h, orig: sr, aspect };
                 return;
             }
-            // The select tool picks (or starts a marquee); with no tool
-            // and the drawing tools a press on an object picks it up too
-            // (a drag moves it, a click selects it; Ctrl draws over it).
+            // The select tool picks (or starts a marquee); with no tool,
+            // or Ctrl held with a drawing tool, a press on an object picks
+            // it up too (a drag moves it, a click selects it).
             if self.tool == Some(Tool::Select) {
                 if self.select_press(p, mods, true) {
                     return;

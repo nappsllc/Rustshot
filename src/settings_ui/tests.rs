@@ -2608,6 +2608,73 @@ fn history_controls_click() {
     assert!(!s.form.history);
 }
 
+/// The Clear button beside row `id`'s recording cap, as drawn now.
+fn clear_button(s: &mut Settings, focus: &mut FocusState, id: &str) -> Option<FRect> {
+    render(s, &DARK, 1.0, &Input::default(), focus);
+    focus.rect_of(&format!("{id}_clear"))
+}
+
+/// Recording over a shortcut: the wide Global rows and the slim tool ones.
+#[test]
+fn preview_clear_pngs() {
+    for lang in preview::langs() {
+        crate::i18n::with_lang(lang, || {
+            for (sec, id) in [(KEYS_GLOBAL, "global3"), (KEYS_TOOLS, "key_tool_select")] {
+                let mut s = sample();
+                s.section = sec;
+                s.form.full = Chord::parse("Ctrl+Alt+F");
+                let mut focus = FocusState::default();
+                focus.record(id);
+                preview::save(&format!("settings-clear-{sec}-{lang}.png"), &render(&mut s, &DARK, 1.0, &Input::default(), &mut focus).0);
+            }
+        });
+    }
+}
+
+/// Recording over a shortcut, every row of every shortcut section shows
+/// Clear, beside its label and the recording cap, in its row.
+#[test]
+fn clear_fits_beside_every_label() {
+    let mut bad = Vec::new();
+    for lang in preview::langs() {
+        crate::i18n::with_lang(lang, || {
+            let mut rows: Vec<(usize, crate::i18n::Key, String)> = KEY_PAGES.iter().flat_map(|(sec, p)| page_rows(p).map(|(l, a)| (*sec, l, format!("key_{}", a.id())))).collect();
+            rows.extend(draw::REC_ROWS.iter().map(|(l, a)| (KEYS_RECORDING, *l, format!("key_{}", a.id()))));
+            rows.extend(GLOBALS.iter().map(|(l, slot)| (section_of_slot(*slot), *l, format!("global{slot}"))));
+            for (sec, label, id) in rows {
+                let mut s = sample();
+                s.section = sec;
+                for (_, slot) in GLOBALS {
+                    *s.form.global_mut(slot) = Chord::parse("Ctrl+Alt+F");
+                }
+                for a in KEY_PAGES.iter().flat_map(|(_, p)| page_rows(p).map(|(_, a)| a)).chain(draw::REC_ROWS.iter().map(|(_, a)| *a)) {
+                    if s.form.keys.chords(a).is_empty() {
+                        s.form.keys.set(a, vec![Chord::parse("Ctrl+Alt+F").unwrap()]);
+                    }
+                }
+                let mut focus = FocusState::default();
+                focus.record(&id);
+                let c = clear_button(&mut s, &mut focus, &id).unwrap_or_else(|| panic!("{lang} {id}: Clear"));
+                let row = focus.rect_of(&id).unwrap();
+                let texts = preview::drawn_texts();
+                let mine = |t: &FRect| t.x >= row.x - 1.0 && t.x1() <= row.x1() + 1.0 && (row.y..row.y1()).contains(&(t.y + t.h / 2.0));
+                let press = texts.iter().find(|(t, r)| crate::ui::compact::REC_TEXT.get().starts_with(t.trim_end_matches('\u{2026}')) && r.x > c.x && mine(r)).unwrap_or_else(|| panic!("{lang} {id}: the recording cap")).1;
+                assert!(c.x1() <= press.x - 7.0 + 0.5, "{lang} {id}: {c:?} {press:?}");
+                if !mine(&c) {
+                    bad.push((lang, label.get().to_string(), row.x - c.x));
+                    continue;
+                }
+                // (A label above the cap has the row's width.)
+                let end = texts.iter().filter(|(t, r)| mine(r) && r.x < c.x && r.y1() > c.y + 2.0 && label.get().contains(t.trim().trim_end_matches('\u{2026}'))).map(|(_, r)| r.x1()).fold(0.0, f32::max);
+                if end > c.x {
+                    bad.push((lang, label.get().to_string(), end - c.x));
+                }
+            }
+        });
+    }
+    assert!(bad.is_empty(), "Clear runs into its label: {bad:#?}");
+}
+
 /// A global row: a click records ("Press shortcut…"), the next chord
 /// binds it, Esc cancels, Backspace unbinds.
 #[test]
@@ -2630,6 +2697,24 @@ fn key_rows_record_then_rebind() {
     focus.record("global3");
     render(&mut s, &DARK, 1.0, &press(wind::key::BACK, Default::default()), &mut focus);
     assert_eq!(s.form.full, None);
+    // Nothing to clear now: no button.
+    focus.record("global3");
+    assert_eq!(clear_button(&mut s, &mut focus, "global3"), None);
+    // Clear, beside the recording cap, unbinds; Del is a key like any other.
+    s.form.full = Chord::parse("Ctrl+Alt+F");
+    let b = clear_button(&mut s, &mut focus, "global3").expect("Clear");
+    let (x, y) = ((b.x + b.w / 2.0) as i32, (b.y + b.h / 2.0) as i32);
+    let mut input = Input::default();
+    for e in [Ev::Move { x, y }, Ev::Down { x, y }, Ev::Up { x, y }] {
+        input.feed(&e);
+    }
+    render(&mut s, &DARK, 1.0, &input, &mut focus);
+    assert_eq!(s.form.full, None);
+    assert!(!focus.is_recording("global3"));
+    assert_eq!(clear_button(&mut s, &mut focus, "global3"), None, "gone once done");
+    focus.record("global3");
+    render(&mut s, &DARK, 1.0, &press(wind::key::DELETE, Default::default()), &mut focus);
+    assert_eq!(s.form.full, Chord::parse("Del"));
     // Reset to defaults in the header.
     assert_eq!(click(&mut s, &mut focus, "reset_all", 1.0), Some(Click::ResetAll));
     // An overlay cap: Text's, in Overlay tools.

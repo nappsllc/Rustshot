@@ -507,7 +507,7 @@ impl Pacer {
             windows::Win32::Graphics::Dwm::DwmGetCompositionTimingInfo(HWND::default(), &mut ti).ok().and_then(|_| {
                 let (vb, period) = (ti.qpcVBlank, ti.qpcRefreshPeriod);
                 let f = qpc_freq();
-                (period > 0 && f > 0.0).then(|| (vb as f64 * 1000.0 / f, period as f64 * 1000.0 / f))
+                (period > 0 && f > 0.0).then_some((vb as f64 * 1000.0 / f, period as f64 * 1000.0 / f))
             })
         };
         let (vb, period) = t.unwrap_or((0.0, PACE_FALLBACK_MS));
@@ -640,7 +640,7 @@ unsafe extern "system" fn wndproc(
         }
         let r = common(hwnd, msg, wp, lp, drv).unwrap_or_else(|| DefWindowProcW(hwnd, msg, wp, lp));
         // A key can change the cursor without a move (Ctrl over an object
-        // draws over it: the cross, not the move cursor), and so can a
+        // picks it up: the move cursor, not the cross), and so can a
         // button (a region drawn: its move cursor, the pointer back).
         if matches!(msg, WM_KEYDOWN | WM_KEYUP | WM_LBUTTONDOWN | WM_LBUTTONUP | WM_RBUTTONDOWN | WM_RBUTTONUP) {
             refresh_cursor(hwnd, drv);

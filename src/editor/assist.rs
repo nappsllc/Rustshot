@@ -214,6 +214,17 @@ pub struct MagUi {
     pub s: f32,
 }
 
+/// The pencil's or marker's tip at the pointer, in place of the system
+/// pointer: a circle as wide as the stroke it draws.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct PenUi {
+    pub c: Pt,
+    /// The stroke's width where it is drawn (px).
+    pub d: f32,
+    /// The stroke's color (the marker's with its own opacity).
+    pub color: C4,
+}
+
 #[derive(Clone, PartialEq, Debug)]
 pub struct RingUi {
     pub c: Pt,
@@ -393,6 +404,31 @@ impl Edit {
             }
         }
         out
+    }
+
+    /// The pencil's or marker's tip at `p`: where a press draws (the
+    /// canvas's cross, see [`Edit::under`]) and while it does. Not over
+    /// an object to pick up, a handle or the chrome: they have a cursor
+    /// of their own.
+    pub(super) fn tip_at(&self, p: Pt, mods: Mods) -> Option<PenUi> {
+        let tool = self.tool.filter(|t| matches!(t, Tool::Path | Tool::Marker))?;
+        if self.pick.is_some()
+            || self.rec.open
+            || self.snip.crop_mode.is_some()
+            || self.mouse_px(p).is_none()
+            || self.under(p, mods) != super::cursor::Under::Cursor(Cursor::Cross)
+        {
+            return None;
+        }
+        let color = self.mem.color(tool);
+        let color = if tool == Tool::Marker { marker_color(color) } else { color };
+        Some(PenUi { c: p, d: self.mem.size(tool), color })
+    }
+
+    /// The pointer moved to `p` (no drag): true while the tip shows or
+    /// just went, it must be drawn again.
+    pub(super) fn track_tip(&self, p: Pt) -> bool {
+        self.scene.as_ref().is_some_and(|sc| sc.pen_tip.is_some()) || self.tip_at(p, drag_mods()).is_some()
     }
 
     /// The crosshair, the magnifier and the color ring of this frame.
@@ -611,6 +647,23 @@ pub fn cross(f: &mut Fb, ui: &Ui, c: &CrossUi, size: (u32, u32)) {
 
 pub fn cross_bounds(c: &CrossUi, size: (u32, u32)) -> Vec<PxRect> {
     c.parts(size)
+}
+
+/// The stroke's edge in its own color, a hint of it inside (what is under
+/// it stays visible), and a white and a dark line just outside, so it
+/// shows on any picture, also in the picture's color or 1 px wide.
+pub fn pen_tip(f: &mut Fb, ui: &Ui, t: &PenUi) {
+    let (r, lw) = (t.d.max(1.0) / 2.0, ui.line_px());
+    let edge = lw.min(r);
+    f.fill_circle(t.c.x, t.c.y, r - edge, t.color.with_alpha((t.color.a as u32 * 2 / 5) as u8));
+    f.stroke_circle(t.c.x, t.c.y, r - edge / 2.0, edge, t.color.with_alpha(255));
+    f.stroke_circle(t.c.x, t.c.y, r + lw / 2.0, lw, C4::new(255, 255, 255, 230));
+    f.stroke_circle(t.c.x, t.c.y, r + lw * 1.5, lw, C4::new(0, 0, 0, 150));
+}
+
+pub fn pen_tip_bounds(ui: &Ui, t: &PenUi) -> FRect {
+    let r = t.d.max(1.0) / 2.0 + 2.0 * ui.line_px() + 1.0;
+    FRect { x: t.c.x - r, y: t.c.y - r, w: 2.0 * r, h: 2.0 * r }
 }
 
 /// A disc or a rounded rect, row by row: the shape's partly covered
