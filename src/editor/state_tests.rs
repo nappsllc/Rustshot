@@ -1211,6 +1211,19 @@ fn capture_failure_exits_a_one_shot_and_keeps_a_daemon() {
 }
 
 #[test]
+fn daemon_events_do_not_ask_for_the_theme() {
+    let mut a = app(Some(r(100.0, 80.0, 300.0, 200.0)));
+    a.kind = RunKind::Daemon;
+    a.hot = Some(crate::hotkey::Hotkeys::idle());
+    let asked = theme::RESOLVED.with(|n| n.get());
+    for i in 0..50 {
+        a.on_event(Ev::Move { x: 120 + i, y: 100 });
+        a.on_event(Ev::Timer);
+    }
+    assert_eq!(theme::RESOLVED.with(|n| n.get()), asked, "it starts a program on Linux: a freeze per event");
+}
+
+#[test]
 fn daemon_capture_cycle() {
     let mut a = app(None);
     a.st = State::Hidden;

@@ -160,8 +160,16 @@ impl Theme {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Tests: how often this thread called [`resolve`].
+    pub static RESOLVED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
 /// Theme for this capture: config `theme` first, then the OS setting.
 pub fn resolve(cfg: &Config) -> Theme {
+    #[cfg(test)]
+    RESOLVED.with(|n| n.set(n.get() + 1));
     resolve_with(cfg, os_prefers_dark)
 }
 
@@ -240,14 +248,82 @@ fn os_prefers_dark() -> Option<bool> {
 
 #[cfg(target_os = "linux")]
 fn os_prefers_dark() -> Option<bool> {
-    let out = std::process::Command::new("gsettings")
-        .args(["get", "org.gnome.desktop.interface", "color-scheme"])
-        .output()
-        .ok()?;
-    if !out.status.success() {
-        return None;
+    static OS: Asked = Asked::new();
+    OS.get(FRESH, WAIT, || {
+        let out = std::process::Command::new("gsettings")
+            .args(["get", "org.gnome.desktop.interface", "color-scheme"])
+            .output()
+            .ok()?;
+        if !out.status.success() {
+            return None;
+        }
+        parse_gsettings(&String::from_utf8_lossy(&out.stdout))
+    })
+}
+
+/// How long the desktop's answer is used before it is asked again.
+#[cfg(target_os = "linux")]
+const FRESH: std::time::Duration = std::time::Duration::from_secs(2);
+/// The longest the desktop is waited for; a later answer is used next time.
+#[cfg(target_os = "linux")]
+const WAIT: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// The last answer to a question that starts a program (`gsettings`: slow
+/// on a busy machine, and stuck when the settings service is). Windows ask
+/// on their event loop, so it runs on a thread of its own, one at a time.
+#[cfg(target_os = "linux")]
+struct Asked {
+    state: std::sync::Mutex<AskedState>,
+    done: std::sync::Condvar,
+}
+
+#[cfg(target_os = "linux")]
+struct AskedState {
+    /// The last answer and when it came.
+    last: Option<(std::time::Instant, Option<bool>)>,
+    /// When the question being answered now was asked.
+    asking: Option<std::time::Instant>,
+}
+
+#[cfg(target_os = "linux")]
+impl Asked {
+    const fn new() -> Asked {
+        Asked { state: std::sync::Mutex::new(AskedState { last: None, asking: None }), done: std::sync::Condvar::new() }
     }
-    parse_gsettings(&String::from_utf8_lossy(&out.stdout))
+
+    /// The answer, at most `fresh` old, or the one before it (`None` at
+    /// first) when `ask` takes longer than `wait`. The wait counts from
+    /// when the question was asked: a stuck one delays its callers once.
+    fn get(&'static self, fresh: std::time::Duration, wait: std::time::Duration, ask: impl FnOnce() -> Option<bool> + Send + 'static) -> Option<bool> {
+        let lock = || self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let mut st = lock();
+        if let Some((at, v)) = st.last
+            && at.elapsed() < fresh
+        {
+            return v;
+        }
+        let since = *st.asking.get_or_insert_with(|| {
+            let run = move || {
+                let v = ask();
+                let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+                st.last = Some((std::time::Instant::now(), v));
+                st.asking = None;
+                self.done.notify_all();
+            };
+            if let Err(e) = std::thread::Builder::new().name("rustshot-theme".into()).spawn(run) {
+                eprintln!("rustshot: cannot ask for the desktop's theme: {e}");
+            }
+            std::time::Instant::now()
+        });
+        while st.asking.is_some() {
+            let left = wait.saturating_sub(since.elapsed());
+            if left.is_zero() {
+                break;
+            }
+            st = self.done.wait_timeout(st, left).unwrap_or_else(|e| e.into_inner()).0;
+        }
+        st.last.and_then(|(_, v)| v)
+    }
 }
 
 /// `AppleInterfaceStyle` is "Dark" in dark mode and absent in light mode.
@@ -338,5 +414,46 @@ mod tests {
         assert_eq!(parse_gsettings("weird"), None);
         assert!(parse_macos_style(true, "Dark"));
         assert!(!parse_macos_style(false, ""));
+    }
+
+    /// The desktop is asked once for many callers, again once the answer is
+    /// old, and a stuck question holds nobody up for long.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_desktop_is_asked_off_thread_and_seldom() {
+        use std::sync::atomic::{AtomicU32, Ordering::SeqCst};
+        use std::time::{Duration, Instant};
+        const LONG: Duration = Duration::from_secs(60);
+        static A: Asked = Asked::new();
+        static N: AtomicU32 = AtomicU32::new(0);
+        for _ in 0..100 {
+            let v = A.get(LONG, LONG, || {
+                N.fetch_add(1, SeqCst);
+                Some(true)
+            });
+            assert_eq!(v, Some(true));
+        }
+        assert_eq!(N.load(SeqCst), 1);
+        assert_eq!(A.get(Duration::ZERO, LONG, || Some(false)), Some(false), "an old answer is asked again");
+
+        // Stuck until `free` goes: the last answer meanwhile.
+        let (free, stuck) = std::sync::mpsc::channel::<()>();
+        let wait = Duration::from_millis(50);
+        let t0 = Instant::now();
+        let v = A.get(Duration::ZERO, wait, move || {
+            let _ = stuck.recv();
+            Some(true)
+        });
+        assert_eq!(v, Some(false));
+        assert!(t0.elapsed() >= wait);
+        for _ in 0..1000 {
+            assert_eq!(A.get(Duration::ZERO, wait, || unreachable!("one at a time")), Some(false));
+        }
+        assert!(t0.elapsed() < Duration::from_secs(20), "each call waited: {:?}", t0.elapsed());
+        drop(free);
+        // Its answer is taken once it comes.
+        while A.get(LONG, LONG, || Some(true)) != Some(true) {
+            assert!(t0.elapsed() < Duration::from_secs(20));
+        }
     }
 }
