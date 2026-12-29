@@ -152,10 +152,11 @@ impl WTok {
     /// The OS title bar in this theme (board 12): the window surface
     /// (`win`, what every window draws along its top edge) as the caption
     /// and the border, so the bar and its 1 px frame read as part of the
-    /// window with no seam, and the title in `tx`.
+    /// window, the title in `tx`, and the hairline between the bar and
+    /// the content in `sep`.
     pub fn frame(&self) -> crate::wind::FrameColors {
         let (w, t) = (self.win, self.tx);
-        crate::wind::FrameColors { dark: self.dark, caption: [w.r, w.g, w.b], text: [t.r, t.g, t.b], border: [w.r, w.g, w.b] }
+        crate::wind::FrameColors { dark: self.dark, caption: [w.r, w.g, w.b], text: [t.r, t.g, t.b], border: [w.r, w.g, w.b], sep: self.sep }
     }
 
     /// The Edit window's checkerboard (darker in light mode: board 11).

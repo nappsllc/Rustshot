@@ -500,7 +500,7 @@ mod tests {
                 }
                 // Encoded positions (None before the first packet).
                 let v_out = (frames > delay).then(|| (frames - delay) as f64 / f64::from(fps));
-                let a_out = (bytes > 0).then(|| bytes as f64 / bps);
+                let a_out = (bytes > 0).then_some(bytes as f64 / bps);
                 let ahead = |mine: Option<f64>, other: Option<f64>, other_done: bool| match (mine, other) {
                     _ if other_done => false,
                     (Some(m), Some(o)) => m - o >= tol,

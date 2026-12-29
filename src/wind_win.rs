@@ -507,7 +507,7 @@ impl Pacer {
             windows::Win32::Graphics::Dwm::DwmGetCompositionTimingInfo(HWND::default(), &mut ti).ok().and_then(|_| {
                 let (vb, period) = (ti.qpcVBlank, ti.qpcRefreshPeriod);
                 let f = qpc_freq();
-                (period > 0 && f > 0.0).then(|| (vb as f64 * 1000.0 / f, period as f64 * 1000.0 / f))
+                (period > 0 && f > 0.0).then_some((vb as f64 * 1000.0 / f, period as f64 * 1000.0 / f))
             })
         };
         let (vb, period) = t.unwrap_or((0.0, PACE_FALLBACK_MS));
@@ -762,9 +762,14 @@ unsafe fn common(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM, drv: &mut dyn Dri
                 let rc = ps.rcPaint;
                 let rects = if rects.is_empty() { vec![[rc.left, rc.top, rc.right, rc.bottom]] } else { rects };
                 crate::perf::update(rects.len(), rects.iter().map(|r| (r[2] - r[0]) as u64 * (r[3] - r[1]) as u64).sum());
+                // Decorated windows only (the overlay has no title bar).
+                let sep = drv.frame_colors().map(|c| c.sep);
                 if !drv.paint(hdc, &rects)
                     && let Some(fb) = drv.frame()
                 {
+                    if let Some(sep) = sep {
+                        crate::wind::title_hairline(fb, sep, scale(hwnd));
+                    }
                     present(hdc, fb);
                 }
                 let _ = EndPaint(hwnd, &ps);
@@ -2544,7 +2549,7 @@ mod tests {
             Cursor::Arrow
         }
         fn frame_colors(&self) -> Option<FrameColors> {
-            Some(FrameColors { dark: true, caption: [0x1B, 0x1C, 0x20], text: [0xEC, 0xEE, 0xF3], border: [0x1B, 0x1C, 0x20] })
+            Some(FrameColors { dark: true, caption: [0x1B, 0x1C, 0x20], text: [0xEC, 0xEE, 0xF3], border: [0x1B, 0x1C, 0x20], sep: crate::uifb::C4::rgb(255, 255, 255).fade(0.08) })
         }
     }
 
@@ -2819,6 +2824,19 @@ mod tests {
             if build >= 22000 {
                 assert!(near(p, want), "{name}: title bar {p:?}, want the design surface {want:?}");
             }
+            // The hairline: the content's first row, on every build (ours).
+            let x = img.width() / 2;
+            let px = |y: u32| <[u8; 4]>::try_from(&img.as_raw()[((y * img.width() + x) * 4) as usize..][..4]).expect("a pixel");
+            // Up from the middle of the content (all surface) to its top.
+            let mid = img.height() / 2;
+            let line = (0..mid).rev().find(|&y| !near(px(y), want)).expect("a line above the content");
+            let mut one = PixBuf::new(1, 1);
+            one.as_raw_mut().copy_from_slice(&[want[0], want[1], want[2], 255]);
+            crate::wind::title_hairline(&mut one, Themed::colors(*dark).sep, 1.0);
+            let sep: [u8; 3] = one.as_raw()[..3].try_into().expect("a pixel");
+            println!("{name}: hairline {:?} at y {line}, want {sep:?}", px(line));
+            assert!(near(px(line), sep), "{name}: hairline {:?} at y {line}, want {sep:?}", px(line));
+            assert!((line as i32 - bar.bottom).abs() <= 3, "{name}: hairline at y {line}, title bar {bar:?}");
         }
     }
 
