@@ -4,6 +4,10 @@ Release notes for each version are on the GitHub release page
 (https://github.com/nappsllc/rustshot/releases). Lines here are for the
 next release.
 
+- Windows: a hairline under the title bar of every window (Settings,
+  History, Edit and the dialogs). The bar and the content share one
+  color, so nothing parted them.
+
 ## 0.6.7
 
 - Updates: users on 0.6.1 or earlier still need to download this

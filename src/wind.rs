@@ -204,6 +204,26 @@ pub struct FrameColors {
     /// The 1 px window border: the caption colour, so the frame vanishes
     /// into the window (Windows 11).
     pub border: [u8; 3],
+    /// The hairline under the title bar (the design's `--sep`, laid over
+    /// the content): caption and content share one colour, so it is all
+    /// that parts them. Windows only ([`title_hairline`]).
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub sep: crate::uifb::C4,
+}
+
+/// Draw the hairline under the OS's title bar: `sep` over the top row of
+/// a window's frame, as thick as the design's other 1 px lines at UI
+/// scale `k`. Windows only: macOS content runs under its title bar (the
+/// header row has its own line), an X11 title bar is the window
+/// manager's, in its own colour.
+#[cfg(any(windows, test))]
+pub(crate) fn title_hairline(fb: &mut PixBuf, sep: crate::uifb::C4, k: f32) {
+    let (w, h) = fb.dimensions();
+    if w == 0 || h == 0 {
+        return;
+    }
+    let lw = (k.round().max(1.0) as u32).min(h);
+    crate::uifb::Fb::new(fb.as_raw_mut(), w as usize).fill_rect(0, 0, w as i32, lw as i32, sep);
 }
 
 /// What the OS's title bar covers of a window whose content runs under
@@ -802,6 +822,26 @@ mod tests {
         assert_eq!(native == Overlap::MACOS, cfg!(target_os = "macos"));
         // The traffic lights (12 px dots at x 20 / 40 / 60, y 14) inside.
         const { assert!(60.0 + 6.0 < Overlap::MACOS.left && 14.0 + 6.0 < Overlap::MACOS.top) };
+    }
+
+    /// The hairline under the title bar: the window's top row only, a
+    /// shade off its surface in both themes, thicker at 200 %.
+    #[test]
+    fn hairline_under_the_title_bar() {
+        for th in [&crate::theme::DARK, &crate::theme::LIGHT] {
+            let c = crate::ui::paint::WTok::of(th).frame();
+            let win = [c.caption[0], c.caption[1], c.caption[2], 255];
+            for (k, rows) in [(1.0, 1), (1.25, 1), (2.0, 2)] {
+                let mut fb = PixBuf::new(5, 6);
+                fb.as_raw_mut().as_chunks_mut::<4>().0.fill(win);
+                title_hairline(&mut fb, c.sep, k);
+                for (i, p) in fb.as_raw().as_chunks::<4>().0.iter().enumerate() {
+                    assert_eq!(*p != win, i / 5 < rows, "scale {k}, pixel {i}: {p:?}");
+                    assert_eq!(p[3], 255);
+                }
+            }
+        }
+        title_hairline(&mut PixBuf::new(0, 0), crate::uifb::C4::rgb(0, 0, 0), 1.0);
     }
 
     #[test]
